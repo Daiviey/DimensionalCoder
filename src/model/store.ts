@@ -19,6 +19,7 @@ import type {
 import { getDefinition } from "./registry";
 import { PRESETS } from "./presets";
 import { arrangeNodes } from "./arrange";
+import { defaultNodeText, isKnownNodeText } from "./languageSyntax";
 
 let idCounter = 0;
 const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${idCounter++}`;
@@ -79,13 +80,18 @@ function makeNode(
   definitionId: string,
   position: { x: number; y: number },
   overrides: Partial<GraphNodeData> = {},
+  language: LanguageId = "python",
 ): BlueprintNode {
   const def = getDefinition(definitionId);
   if (!def) throw new Error(`Unknown definition: ${definitionId}`);
+  // A new Raw Code or Import node starts with a line the target can actually
+  // read, because those fields are source text rather than neutral data.
+  const sourceDefault = defaultNodeText(definitionId, "text", language);
   const data: GraphNodeData = {
     definitionId,
     label: def.label,
     ...(def.defaults ?? {}),
+    ...(sourceDefault === undefined ? {} : { text: sourceDefault }),
     ...overrides,
   };
   return {
@@ -130,6 +136,7 @@ function releaseChildren(
 interface Snapshot {
   nodes: BlueprintNode[];
   edges: BlueprintEdge[];
+  language: LanguageId;
 }
 
 interface StudioState {
@@ -158,7 +165,7 @@ interface StudioState {
   pendingLayout: boolean;
   /** Tidy a freshly loaded sample without adding a second undo step. */
   layoutPreset: () => void;
-  /** Tidy the canvas: stack each column with padding and separate the columns. */
+  /** Tidy the canvas from the wires: flow order, value columns, function blocks. */
   arrange: () => void;
   loadGraph: (doc: {
     nodes: BlueprintNode[];
@@ -173,9 +180,14 @@ interface StudioState {
 
 const HISTORY_LIMIT = 100;
 
-const snapshotOf = (state: { nodes: BlueprintNode[]; edges: BlueprintEdge[] }): Snapshot => ({
+const snapshotOf = (state: {
+  nodes: BlueprintNode[];
+  edges: BlueprintEdge[];
+  language: LanguageId;
+}): Snapshot => ({
   nodes: state.nodes,
   edges: state.edges,
+  language: state.language,
 });
 
 const historyPatch = (state: StudioState): Pick<StudioState, "past" | "future"> => ({
@@ -253,7 +265,7 @@ export const useStudio = create<StudioState>()(
         }
         set((s) => ({
           ...historyPatch(s),
-          nodes: [...s.nodes, makeNode(definitionId, position)],
+          nodes: [...s.nodes, makeNode(definitionId, position, {}, s.language)],
         }));
       },
 
@@ -340,7 +352,25 @@ export const useStudio = create<StudioState>()(
           };
         }),
 
-      setLanguage: (language) => set({ language }),
+      setLanguage: (language) =>
+        set((s) => {
+          let migrated = false;
+          // Only pristine source defaults move: imported or hand-edited Raw Code
+          // and Import text is the user's code and must not be rewritten. A
+          // library-backed Import keeps its id and resolves again in codegen.
+          const nodes = s.nodes.map((node) => {
+            const definitionId = node.data.definitionId;
+            if (definitionId === "flow.import" && String(node.data.library ?? "")) return node;
+            const value = String(node.data.text ?? "");
+            if (!isKnownNodeText(definitionId, "text", value)) return node;
+            const next = defaultNodeText(definitionId, "text", language);
+            if (next === undefined || next === value) return node;
+            migrated = true;
+            return { ...node, data: { ...node.data, text: next } };
+          });
+          if (!migrated) return { language };
+          return { ...historyPatch(s), language, nodes };
+        }),
 
       setSearch: (search) => set({ search }),
 
@@ -419,11 +449,17 @@ export const useStudio = create<StudioState>()(
       loadPreset: (presetId) => {
         const preset = PRESETS.find((entry) => entry.id === presetId);
         if (!preset) return;
+        const language = get().language;
         // Preset ids are local, so every load gets fresh node ids and the wires
         // follow their nodes to the new ones.
         const ids = new Map<string, string>();
         const nodes = preset.nodes.map((entry) => {
-          const node = makeNode(entry.definitionId, { x: entry.at[0], y: entry.at[1] }, entry.data);
+          const node = makeNode(
+            entry.definitionId,
+            { x: entry.at[0], y: entry.at[1] },
+            entry.data,
+            language,
+          );
           ids.set(entry.id, node.id);
           return node;
         });
@@ -440,8 +476,8 @@ export const useStudio = create<StudioState>()(
           nodes,
           edges,
           search: "",
-          // The authored positions say which column a node belongs to; the
-          // canvas tidies the rows once the nodes know their own size.
+          // The canvas lays the graph out from its wires once the nodes know
+          // their own size; the authored positions are only a starting point.
           pendingLayout: true,
         }));
       },
@@ -452,12 +488,12 @@ export const useStudio = create<StudioState>()(
           // No history entry: loading the sample is the step to undo. Called
           // twice — once when the nodes are first measured, once when their
           // content has settled — so it must stay idempotent.
-          return { nodes: arrangeNodes(s.nodes), pendingLayout: false };
+          return { nodes: arrangeNodes(s.nodes, s.edges), pendingLayout: false };
         }),
 
       arrange: () =>
         set((s) => {
-          const nodes = arrangeNodes(s.nodes);
+          const nodes = arrangeNodes(s.nodes, s.edges);
           // Nothing moved, so there is nothing to undo either.
           if (nodes.every((node, index) => node === s.nodes[index])) return {};
           return { ...historyPatch(s), nodes };
@@ -470,6 +506,7 @@ export const useStudio = create<StudioState>()(
           return {
             nodes: previous.nodes,
             edges: previous.edges,
+            language: previous.language,
             past: s.past.slice(0, -1),
             future: [snapshotOf(s), ...s.future].slice(0, HISTORY_LIMIT),
           };
@@ -482,6 +519,7 @@ export const useStudio = create<StudioState>()(
           return {
             nodes: next.nodes,
             edges: next.edges,
+            language: next.language,
             past: [...s.past.slice(-(HISTORY_LIMIT - 1)), snapshotOf(s)],
             future: s.future.slice(1),
           };

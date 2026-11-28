@@ -161,10 +161,19 @@ class CLikeGenerator extends BaseGenerator {
     // A qualified call keeps its path (`String::from`, `Math.Max`) and a macro
     // keeps its `!`; only the bare names are checked against reserved words.
     const macro = /^[A-Za-z_]\w*!$/.test(fn);
-    const written = (macro ? fn.slice(0, -1) : fn)
-      .split(/(::|\.)/)
-      .map((piece) => (piece === "::" || piece === "." ? piece : this.identifier(piece)))
-      .join("");
+    const qualified = macro ? fn.slice(0, -1) : fn;
+    // Rust resolves modules with `::`; a dotted library path is the canvas's
+    // neutral spelling (`serde_json.to_string`), so translate it here.
+    const written =
+      this.cfg.id === "rust"
+        ? qualified
+            .split(/:{2}|\./)
+            .map((piece) => this.identifier(piece))
+            .join("::")
+        : qualified
+            .split(/(::|\.)/)
+            .map((piece) => (piece === "::" || piece === "." ? piece : this.identifier(piece)))
+            .join("");
     return `${written}${macro ? "!" : ""}(${args.join(", ")})`;
   }
   protected stmtRaw(text: string) {

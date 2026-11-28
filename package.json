@@ -8,13 +8,14 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run check:libraries && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "electron": "electron .",
     "start": "npm run build && electron .",
     "build:exe": "npm run build && electron-builder --win portable",
-    "docs:nodes": "tsx scripts/generate-node-docs.ts"
+    "docs:nodes": "tsx scripts/generate-node-docs.ts",
+    "check:libraries": "tsx scripts/check-libraries.ts"
   },
   "dependencies": {
     "@xyflow/react": "^12.3.5",

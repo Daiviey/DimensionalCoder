@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("studio", {
   saveFile: (options) => ipcRenderer.invoke("studio:save-file", options),
   openFile: (options) => ipcRenderer.invoke("studio:open-file", options),
   run: (options) => ipcRenderer.invoke("studio:run", options),
+  checkSyntax: (options) => ipcRenderer.invoke("studio:check-syntax", options),
   toolchains: () => ipcRenderer.invoke("studio:toolchains"),
   pythonAst: (source) => ipcRenderer.invoke("studio:parse-python", { source }),
 });

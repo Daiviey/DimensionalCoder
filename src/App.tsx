@@ -15,7 +15,7 @@ import { GroupNode } from "./nodes/GroupNode";
 import { Palette } from "./components/Palette";
 import { Toolbar } from "./components/Toolbar";
 import { SearchBar } from "./components/SearchBar";
-import { PythonPanel } from "./components/PythonPanel";
+import { PreviewPanel } from "./components/PreviewPanel";
 import { CodePanel } from "./components/CodePanel";
 import { DocsPanel } from "./components/DocsPanel";
 import { ProblemsPanel } from "./components/ProblemsPanel";
@@ -64,7 +64,7 @@ function Studio() {
   const fileRef = useRef<HTMLInputElement>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [pythonOpen, setPythonOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [report, setReport] = useState<ImportResult | null>(null);
@@ -84,12 +84,14 @@ function Studio() {
     [panelOpen, nodes, edges],
   );
 
-  // The problems panel mirrors the current target's generator warnings even
-  // before the code panel is opened.
-  const generatorWarnings = useMemo(
-    () => (problemsOpen ? generateCode(language, nodes, edges).warnings : []),
+  // The problems panel mirrors the current target's generator result even
+  // before the code panel is opened. Its code is what the syntax checker
+  // compiles or parses, so the two actions always look at the same output.
+  const generatorResult = useMemo(
+    () => (problemsOpen ? generateCode(language, nodes, edges) : { code: "", warnings: [] }),
     [problemsOpen, language, nodes, edges],
   );
+  const generatorWarnings = generatorResult.warnings;
 
   const problemCounts = useMemo(() => {
     const base = countProblems(validateGraph(nodes, edges, language));
@@ -162,8 +164,8 @@ function Studio() {
 
   /**
    * A sample is tidied as soon as React Flow has measured its nodes, then
-   * framed: the authored positions only say which column a node belongs to, so
-   * the loaded graph never opens overlapping or with half of it off-screen.
+   * framed: the layout reads the wires, so the loaded graph never opens
+   * overlapping or with half of it off-screen.
    */
   const pendingLayout = useStudio((s) => s.pendingLayout);
   useEffect(() => {
@@ -415,7 +417,7 @@ function Studio() {
   }, [handleSave, undo, redo, fitView]);
 
   return (
-    <div className={`app ${pythonOpen ? "python-open" : ""}`}>
+    <div className={`app ${previewOpen ? "preview-open" : ""}`}>
       <Palette onAddNode={addAtCenter} />
       <main className="workspace">
         <Toolbar
@@ -427,8 +429,8 @@ function Studio() {
           onArrange={handleArrange}
           onSimulate={handleSimulate}
           simulating={Boolean(simulation)}
-          onPython={() => setPythonOpen((open) => !open)}
-          pythonOpen={pythonOpen}
+          onPreview={() => setPreviewOpen((open) => !open)}
+          previewOpen={previewOpen}
           problemCounts={problemCounts}
         />
         <input
@@ -499,13 +501,18 @@ function Studio() {
             open={problemsOpen}
             language={language}
             generatorWarnings={generatorWarnings}
+            source={generatorResult.code}
             onClose={() => setProblemsOpen(false)}
             onFocusNode={focusNode}
           />
         </div>
       </main>
 
-      <PythonPanel open={pythonOpen} onClose={() => setPythonOpen(false)} />
+      <PreviewPanel
+        open={previewOpen}
+        language={language}
+        onClose={() => setPreviewOpen(false)}
+      />
 
       {notice && <div className="notice">{notice}</div>}
 

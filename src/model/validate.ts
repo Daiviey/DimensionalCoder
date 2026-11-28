@@ -1,5 +1,13 @@
 import type { BlueprintEdge, BlueprintNode, LanguageId, NodeDefinition } from "./types";
+import { LANGUAGE_LABELS } from "./types";
 import { getDefinition } from "./registry";
+import {
+  libraryById,
+  libraryForCall,
+  libraryForReceiver,
+  libraryImport,
+  libraryInstall,
+} from "./libraries";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 
@@ -98,6 +106,7 @@ export function validateGraph(
   }
 
   const ids = new Set(nodes.map((n) => n.id));
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
   for (const edge of edges) {
     if (!ids.has(edge.source) || !ids.has(edge.target)) {
       push("warning", "A link points at a node that no longer exists; save and reopen the graph.");
@@ -149,6 +158,47 @@ export function validateGraph(
 
   const declarations = new Map<string, { name: string; count: number }>();
   const functionNames = new Map<string, BlueprintNode>();
+  // One reminder per library is enough even when an Import node and a call
+  // both name it, or several calls use the same package.
+  const librariesSeen = new Set<string>();
+
+  /**
+   * Record a library use from any node. An Import node names the dependency;
+   * a qualified Call Function or a method receiver can use it without one. The
+   * first node that mentions the library owns the warning so clicking it takes
+   * the user somewhere useful.
+   */
+  const remindLibrary = (rawId: string, nodeId: string) => {
+    const libraryId = rawId.trim();
+    if (!libraryId || librariesSeen.has(libraryId)) return;
+    librariesSeen.add(libraryId);
+    const entry = libraryById(libraryId);
+    if (!entry) {
+      push(
+        "warning",
+        `The graph names an unknown library ("${libraryId}"). Choose a library from the list or use a Custom statement.`,
+        nodeId,
+        `library:${libraryId}`,
+      );
+    } else if (!libraryImport(language, libraryId)) {
+      push(
+        "warning",
+        `The ${entry.label} library has no ${LANGUAGE_LABELS[language]} import line. Choose another library or use a Custom statement.`,
+        nodeId,
+        `library:${libraryId}`,
+      );
+    } else {
+      const install = libraryInstall(language, libraryId);
+      if (install) {
+        push(
+          "warning",
+          `The ${entry.label} library is an external dependency. Install it for ${LANGUAGE_LABELS[language]} before running: ${install}`,
+          nodeId,
+          `install:${libraryId}`,
+        );
+      }
+    }
+  };
 
   for (const node of nodes) {
     const def = getDefinition(node.data.definitionId);
@@ -163,6 +213,32 @@ export function validateGraph(
         `"${def.label}" is not supported by the selected target; switch language or remove it.`,
         node.id,
       );
+    }
+
+    // A library use is a dependency, not just a line of text. Import nodes
+    // name it directly; qualified calls and method receivers can use it even
+    // when the graph has no Import node at all.
+    if (def.id === "flow.import") {
+      remindLibrary(String(node.data.library ?? ""), node.id);
+    } else if (def.id === "call.fn") {
+      const called = String(node.data.fnName ?? "");
+      const libraryId = libraryForCall(language, called);
+      if (libraryId) remindLibrary(libraryId, node.id);
+    } else if (def.id === "fn.method.call") {
+      const receiverEdge = edges.find(
+        (edge) => edge.target === node.id && edge.targetHandle === "in-obj",
+      );
+      const receiverNode = receiverEdge ? nodeById.get(receiverEdge.source) : undefined;
+      const receiverDef = receiverNode ? getDefinition(receiverNode.data.definitionId) : undefined;
+      const receiver =
+        receiverDef &&
+        (receiverDef.kind === "variable" ||
+          receiverDef.kind === "declare" ||
+          receiverDef.kind === "assign")
+          ? String(receiverNode?.data.varName ?? "")
+          : "";
+      const libraryId = receiver ? libraryForReceiver(language, receiver) : undefined;
+      if (libraryId) remindLibrary(libraryId, node.id);
     }
 
     if (def.isStatement && def.kind !== "start" && def.kind !== "func" && !reachable.has(node.id)) {

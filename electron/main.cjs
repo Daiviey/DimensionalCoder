@@ -178,6 +178,19 @@ async function resolveLua() {
   return null;
 }
 
+/** Find the Lua compiler alongside the interpreter; `luac -p` never runs code. */
+async function resolveLuac(lua) {
+  if (lua && lua !== "lua") {
+    const candidate = path.join(
+      path.dirname(lua),
+      process.platform === "win32" ? "luac.exe" : "luac",
+    );
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  if (await commandExists("luac")) return "luac";
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Python AST importer                                                 */
 /* ------------------------------------------------------------------ */
@@ -349,6 +362,24 @@ async function dotnetTargetFramework() {
   return match ? `net${match[1]}.0` : "net8.0";
 }
 
+/** Write the small project file a C# build needs; used by Run and syntax checks. */
+async function csharpProject(dir) {
+  const target = await dotnetTargetFramework();
+  const project = path.join(dir, "Dimensional.csproj");
+  const csproj = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>${target}</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>DimensionalProgram</AssemblyName>
+  </PropertyGroup>
+</Project>
+`;
+  await fs.promises.writeFile(project, csproj, "utf8");
+  return project;
+}
+
 async function execute(language, dir, filename) {
   const file = projectFile(language, filename);
   const full = path.join(dir, file);
@@ -396,22 +427,11 @@ async function execute(language, dir, filename) {
   }
 
   if (language === "csharp") {
-    const target = await dotnetTargetFramework();
-    const csproj = `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>${target}</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>disable</Nullable>
-    <AssemblyName>DimensionalProgram</AssemblyName>
-  </PropertyGroup>
-</Project>
-`;
-    await fs.promises.writeFile(path.join(dir, "Dimensional.csproj"), csproj, "utf8");
+    const project = await csharpProject(dir);
     const args = [
       "run",
       "--project",
-      path.join(dir, "Dimensional.csproj"),
+      project,
       "--nologo",
       "-v",
       "q",
@@ -538,6 +558,163 @@ async function execute(language, dir, filename) {
 
   return { ok: false, command: language, hint: `No runner is configured for "${language}".` };
 }
+
+/* ------------------------------------------------------------------ */
+/* Syntax-only checks for the Problems panel                           */
+/* ------------------------------------------------------------------ */
+
+const syntaxUnavailable = (hint) => ({
+  checked: false,
+  ok: false,
+  stdout: "",
+  stderr: "",
+  durationMs: 0,
+  hint,
+});
+
+const syntaxFinished = (result, command) => ({
+  checked: true,
+  ok: result.code === 0,
+  command,
+  stdout: result.stdout ?? "",
+  stderr: result.stderr ?? "",
+  durationMs: result.durationMs ?? 0,
+  timedOut: !!result.timedOut,
+  hint: result.timedOut ? "The syntax check timed out before it finished." : undefined,
+});
+
+/**
+ * Compile or parse the generated file without running it. Every available
+ * target uses its own toolchain, so the result is real syntax (and usually
+ * type) checking rather than a second heuristic in the renderer. SQL and
+ * assembly are reported as unavailable when they cannot be checked safely or
+ * on this platform; they must be run in their real environment.
+ */
+async function checkSyntax(language, dir, filename) {
+  const file = projectFile(language, filename);
+  const full = path.join(dir, file);
+
+  if (language === "python") {
+    // Prefer the PATH interpreter the Run button uses, then fall back to the
+    // AST importer's resolver for a per-user install. Either way this only
+    // compiles the file; py_compile never executes it.
+    const tool = await detectToolchains();
+    const python = tool.python
+      ? { command: tool.python, prefix: tool.python === "py" ? ["-3"] : [] }
+      : await resolvePython();
+    if (!python) return syntaxUnavailable("Install Python 3 and make sure `python` or `py` is on PATH.");
+    const args = [...python.prefix, "-m", "py_compile", full];
+    const result = await runProcess(python.command, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(python.command, args));
+  }
+
+  if (language === "cpp") {
+    const compiler = await firstAvailable(["g++", "clang++"]);
+    if (!compiler) return syntaxUnavailable("Install a C++ compiler such as MinGW-w64 (g++) or LLVM (clang++).");
+    const args = ["-std=c++17", "-fsyntax-only", full];
+    const result = await runProcess(compiler, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(compiler, args));
+  }
+
+  if (language === "csharp") {
+    if (!(await commandExists("dotnet"))) return syntaxUnavailable("Install the .NET SDK and make sure `dotnet` is on PATH.");
+    const project = await csharpProject(dir);
+    const args = ["build", project, "--nologo", "-v", "q"];
+    const result = await runProcess("dotnet", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("dotnet", args));
+  }
+
+  if (language === "go") {
+    if (!(await commandExists("go"))) return syntaxUnavailable("Install Go and make sure `go` is on PATH.");
+    const out = path.join(dir, process.platform === "win32" ? "syntax-check.exe" : "syntax-check");
+    const args = ["build", "-o", out, full];
+    const result = await runProcess("go", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("go", args));
+  }
+
+  if (language === "rust") {
+    if (!(await commandExists("rustc"))) return syntaxUnavailable("Install Rust and make sure `rustc` is on PATH.");
+    const out = path.join(dir, "syntax-check.rmeta");
+    const args = ["--edition", "2021", "--emit=metadata", "-o", out, full];
+    const result = await runProcess("rustc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("rustc", args));
+  }
+
+  if (language === "java") {
+    if (!(await commandExists("javac"))) return syntaxUnavailable("Install a JDK and make sure `javac` is on PATH.");
+    const classes = path.join(dir, "classes");
+    await fs.promises.mkdir(classes, { recursive: true });
+    const args = ["-d", classes, full];
+    const result = await runProcess("javac", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("javac", args));
+  }
+
+  if (language === "lua") {
+    const lua = await resolveLua();
+    if (!lua) return syntaxUnavailable("Install Lua 5.3+ (winget install DEVCOM.Lua) and make sure `lua` is on PATH.");
+    const luac = await resolveLuac(lua);
+    if (luac) {
+      const args = ["-p", full];
+      const result = await runProcess(luac, args, { cwd: dir, timeout: RUN_TIMEOUT });
+      return syntaxFinished(result, quoteCommand(luac, args));
+    }
+    // `lua -e chunk file` runs file after the chunk. Embed the path in the
+    // chunk and pass no script argument; loadfile compiles without executing.
+    const check = `local f, err = loadfile(${JSON.stringify(full)}); if not f then io.stderr:write(err or "syntax error"); os.exit(1) end`;
+    const args = ["-e", check];
+    const result = await runProcess(lua, args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(lua, args));
+  }
+
+  if (language === "perl") {
+    if (!(await commandExists("perl"))) return syntaxUnavailable("Install Perl 5 and make sure `perl` is on PATH.");
+    const args = ["-c", full];
+    const result = await runProcess("perl", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("perl", args));
+  }
+
+  if (language === "sql") {
+    return syntaxUnavailable(
+      "PostgreSQL validates SQL against a live server. Set DATABASE_URL and use Run, or run main.sql in psql; the Problems panel does not execute SQL just to parse it.",
+    );
+  }
+
+  if (language === "asm") {
+    if (process.platform !== "linux") {
+      return syntaxUnavailable("Assembly syntax is checked with GNU as on Linux; run main.s in Linux or WSL.");
+    }
+    if (!(await commandExists("gcc"))) return syntaxUnavailable("Install gcc to assemble the generated .s file.");
+    const out = path.join(dir, "syntax-check.o");
+    const args = ["-nostdlib", "-c", full, "-o", out];
+    const result = await runProcess("gcc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("gcc", args));
+  }
+
+  return syntaxUnavailable(`No syntax checker is configured for "${language}".`);
+}
+
+ipcMain.handle("studio:check-syntax", async (_event, request = {}) => {
+  const language = String(request.language ?? "");
+  const code = String(request.code ?? "");
+  if (!code.trim()) return syntaxUnavailable("Generate some code first.");
+
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dimensional-coder-syntax-"));
+  try {
+    const file = projectFile(language, request.filename);
+    await fs.promises.writeFile(path.join(dir, file), code, "utf8");
+    return await checkSyntax(language, dir, request.filename);
+  } catch (error) {
+    return syntaxUnavailable(error instanceof Error ? error.message : String(error));
+  } finally {
+    setTimeout(() => {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        /* best effort */
+      }
+    }, 250);
+  }
+});
 
 ipcMain.handle("studio:run", async (_event, request = {}) => {
   const language = String(request.language ?? "");

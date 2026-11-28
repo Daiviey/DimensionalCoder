@@ -16,11 +16,23 @@ after a renderer change. A browser tab has the whole canvas but no file dialogs 
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm run build        # typecheck + vite build into dist/
+npm run check:libraries  # catalog imports, install commands and call hints
+npm run build        # catalog check + typecheck + vite build into dist/
 ```
 
-There is no unit-test framework. Verification is done with two Node harnesses that use the same
+There is no unit-test framework. Verification is done with small Node scripts that use the same
 modules the app imports.
+
+### Catalog check
+
+```bash
+npm run check:libraries
+```
+
+`scripts/check-libraries.ts` is the contract for `src/model/libraries.ts`: every id is unique, every
+import line matches its target's syntax and survives code generation, every install command names a
+library and target that has an import, the picker offers every entry for every target, and each call or
+receiver hint resolves to a real library. It runs as part of `npm run build`.
 
 ### Codegen harness
 
@@ -92,12 +104,21 @@ Standard-library nodes need no entry: their snippet is the target's own `api` li
   eight targets, C++ included, are compiled and run.
 - Loading a sample is one undo step: `loadPreset` pushes history once, and `layoutPreset` then tidies
   the measured nodes without pushing again, which is why the menu does not need the Organize button.
-- `src/model/arrange.ts` is the **Organize** layout: it keeps the graph's columns (nodes whose left
-  edges are within `COLUMN_WIDTH`), stacks each column with `GAP_Y`, and separates columns by their
-  widest node plus `GAP_X`. It only returns new positions, so it composes with undo and never touches
-  links. Grouped nodes are skipped — React Flow positions them relative to their group.
-- `src/model/search.ts` and `src/components/SearchBar.tsx` are the canvas search; `src/components/PythonPanel.tsx`
-  is the live Python view.
+- `src/model/libraries.ts` is the Import node's library catalog. Add an entry with an `imports` line
+  for every target that can use it, and an install command in `LIBRARY_INSTALLS` for a third-party
+  package. The Import picker lists the whole catalog (marking target-missing entries), and `validate.ts`
+  turns an install command into the Problems-panel reminder for either an Import node or a qualified
+  library call. Add a common qualified prefix to `LIBRARY_CALL_HINTS` (and a receiver alias to
+  `LIBRARY_RECEIVER_HINTS`) only when it is unambiguous; run `npm run check:libraries` after any change.
+  Never put a package's API into this table — Call Function, Method Call and Raw Code stay the way to
+  use a library's functions, so an unlisted package is still usable.
+- `src/model/arrange.ts` is the **Organize** layout. It reads the wires: exec order sequences the main
+  flow (loop bodies after their header, If branches before the join), data columns go left of their
+  consumer, and each function plus its value nodes becomes a separate block on the right. Unreachable
+  nodes and Group boxes are stacked below. It only returns new positions, so it composes with undo and
+  never touches links. Grouped nodes are skipped — React Flow positions them relative to their group.
+- `src/model/search.ts` and `src/components/SearchBar.tsx` are the canvas search; `src/components/PreviewPanel.tsx`
+  is the live view for the selected target.
 
 ## Adding a standard-library node
 

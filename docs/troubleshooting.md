@@ -85,21 +85,30 @@ keeps failing, check `py -3 --version` in a terminal.
 | `Variable "x" is declared N times` | Declare the first one and assign the rest. |
 | `The graph contains a value loop` | A value link feeds back on itself; delete one link. |
 | `"X" is not supported by the selected target` | The node has no emitter for this language; switch target or replace it. |
+| `The X library has no Y import line` | The Import node keeps a library id that this target cannot import; choose another library or use a Custom statement. |
+| `The X library is an external dependency` | The graph uses a package outside the target's standard library, from an Import node, a qualified call such as `np.mean`, or a method receiver such as `pd`; run the install command in the warning before running the generated program. |
 | `has nothing connected to "…"` | An input pin that the node needs is empty. |
+| `Syntax check unavailable` | The active target's compiler/parser is not installed, or SQL needs a live PostgreSQL server / assembly needs Linux. Install the toolchain, or use Run for SQL in its real environment. |
+| `Syntax check failed` | The generated code does not compile or parse. Read the compiler output in the panel; the graph or a Raw Code / library line is the usual cause. |
 
 Click a diagnostic to centre its node.
+
+**Check syntax** is a manual action in the Problems panel. It writes the generated target to a temporary
+folder and runs the real syntax check without executing it: `py_compile`, `g++ -fsyntax-only`,
+`dotnet build`, `go build`, `rustc --emit=metadata`, `javac`, Lua `luac -p` (or `loadfile`) or `perl -c`. SQL is not
+parsed by a database just for a check, and the Assembly target is Linux-only.
 
 ## Canvas and app
 
 - **Search rings nothing.** Every word you type has to appear in the node's name, in one of the values
   it holds, or in its type. One word at a time is easier; `×` clears the query, and loading another
   graph or preset clears it too.
-- **Organize moved something you had placed.** Columns follow the nodes' left edges, so nodes within
-  80 px of each other are treated as one column; a group moves as one box and keeps its children.
+- **Organize moved something you had placed.** Organize rebuilds the layout from the wires and
+  execution order, so hand spacing is replaced. A group moves as one box and keeps its children;
   `Ctrl+Z` restores the previous positions.
-- **The Python panel is empty.** It shows the generated Python, so it needs a Start node; the header's
-  line count is 0 until there is something to write. The `×` (or the toolbar's **Python** button)
-  hides the panel.
+- **The Preview panel is empty.** It shows generated code for the selected target, so it needs a Start
+  node; the header's line count is 0 until there is something to write. The `×` (or the toolbar's
+  **Preview** button) hides the panel.
 - **Sample replaced my graph.** Every preset replaces the canvas, and the move is a single undo step:
   `Ctrl+Z` brings the previous graph back.
 - **A tooltip ends with a line about the target.** That is the node's code shape: a target that cannot
@@ -118,6 +127,6 @@ Click a diagnostic to centre its node.
 | Thing | Location |
 |---|---|
 | Saved graphs | Wherever you chose in the Save dialog (`*.json`). |
-| Temporary run folders | The OS temp directory, named `dimensional-coder-XXXX`, removed after every run. |
+| Temporary run folders | The OS temp directory, named `dimensional-coder-XXXX`, removed after every run. Syntax checks use `dimensional-coder-syntax-XXXX` and are removed after checking. |
 | App data (window state, storage) | Electron's per-user data folder for `DimensionalCoder`. |
 | AST helper | `scripts/ast_parser.py` in development, next to the executable when packaged. |

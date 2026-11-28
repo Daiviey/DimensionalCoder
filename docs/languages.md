@@ -16,6 +16,54 @@ Common ideas in every generator:
 - Hovering a node shows the code shape it writes in the selected target; [nodes.md](nodes.md) lists
 the same shape in Python, and the tooltip's table covers every target.
 
+## Library imports
+
+The **Import** node's Library menu lists the whole catalog on every target. It writes the selected
+target's own import line when that target has one; entries without a line are marked in the picker.
+Switching Target resolves the same library again, and the Problems panel explains when the target
+cannot import it. External packages also produce a Problems reminder with the install command for the
+selected target — for example `pip install numpy`, `vcpkg install fmt`, `cargo add serde` or
+`luarocks install luasocket`.
+
+| Target | Standard-library examples | Specialized packages (catalog examples) |
+|---|---|---|
+| Python | math, random, datetime, pathlib, json, re, collections, argparse, threading, sqlite3, hashlib, csv, uuid, zipfile, logging | NumPy, pandas, SciPy, Matplotlib, requests, pytest, PyYAML, Pillow, Flask, SQLAlchemy, pydantic, Redis, PyMongo, gRPC |
+| C++ | `<cmath>`, `<random>`, `<chrono>`, `<filesystem>`, `<regex>`, `<thread>`, STL containers | fmt, Eigen, Boost, spdlog, nlohmann/json, CLI11, cURL, yaml-cpp, OpenCV, libpqxx, GoogleTest, Catch2, gRPC, protobuf |
+| C# | System, Collections.Generic, Text.Json, IO, Net.Http, Security.Cryptography | Newtonsoft.Json, Dapper, Serilog, Entity Framework Core, System.CommandLine, xUnit, YamlDotNet, CsvHelper, ImageSharp, FluentValidation, Moq, StackExchange.Redis, MongoDB, gRPC |
+| Go | fmt, strings, strconv, sort, math, math/rand, time, os, encoding/json, net/http, regexp, database/sql, encoding/csv, errors, archive/zip, image | Gin, GORM, Zap, Testify, Echo, Cobra, Chi, sqlx, validator, go-redis, MongoDB, gRPC, YAML |
+| Rust | std::collections, std::fs, std::time, std::thread, std::sync, std::env | Serde, Serde JSON, rand, regex, Tokio, Reqwest, Clap, serde_yaml, csv, uuid, image, Axum, SQLx, validator, anyhow, thiserror, Chrono, tracing, tonic, prost |
+| Java | java.util, java.time, java.nio.file, java.util.regex, java.util.concurrent, java.security, java.sql, java.util.zip | Jackson, JUnit 5, SLF4J, Guava, Gson, Hibernate, Spring Boot, Log4j2, Mockito, SnakeYAML, Commons CSV, Jedis, MongoDB, gRPC |
+| Lua | string, table, math, io, os, coroutine | LuaSocket, LÖVE, LPeg, lua-cjson, Penlight, busted, LuaFileSystem, dkjson, lyaml, redis-lua |
+| Perl | strict, warnings, List::Util, File::Spec, JSON::PP, Digest::SHA, Getopt::Long | DBI, LWP::UserAgent, Moose, YAML::XS, Text::CSV, Try::Tiny, Imager, Mojolicious, Log::Log4perl |
+| PostgreSQL | built-in text, array, numeric and jsonb functions | PostGIS, pgcrypto, pg_trgm, pgvector (through CREATE EXTENSION) |
+| Assembly | none — the target is syscall-only by design | none |
+
+## Checking generated syntax
+
+The **Problems** panel has a **Check syntax** button for the current target. It writes the generated file
+to a temporary folder and compiles or parses it without running it:
+
+| Target | Check |
+|---|---|
+| Python | `python -m py_compile` (a real CPython install) |
+| C++ | `g++ -std=c++17 -fsyntax-only` or `clang++` |
+| C# | `dotnet build` of a temporary project |
+| Go | `go build` |
+| Rust | `rustc --edition 2021 --emit=metadata` |
+| Java | `javac` |
+| Lua | `luac -p` (or `lua` with `loadfile`) |
+| Perl | `perl -c` |
+| SQL | Requires a live PostgreSQL server; use **Run** or `psql -f main.sql` |
+| Assembly | Requires Linux; assemble the `.s` file there or in WSL |
+
+The button reports missing toolchains and SQL/assembly limits as notes rather than calling the code
+checked. A compiler error becomes an error row and its full output stays in the panel.
+
+A library import only brings the package into the file. Its functions are called from **Call Function**
+with a qualified name such as `numpy.mean`, `fmt::format`, `JsonConvert.SerializeObject` or
+`List::Util::sum`, from **Method Call** for an object method, or from **Raw Code** when the API needs
+syntax the canvas has no node for.
+
 ## Matching output across targets
 
 Python is the reference: its `print` decides what the text should look like, and the other nine

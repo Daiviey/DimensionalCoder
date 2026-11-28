@@ -41,10 +41,10 @@ It is a two-way tool:
 | **Real compilers, not templates** | Every generator is hand-written against the target's own runtime rules — `std::vector<int>` and helpers for C++, `List<long>` and `studioMap` for Java, `HashMap<String, String>` for Rust, `jsonb` for SQL, syscall-only assembly. The generated programs are compiled and run during development. |
 | **Faithful importer** | Python is parsed by CPython itself (`ast` + `tokenize`); C-family languages by a token parser that understands declarations, loops, `try`/`catch`, `throw`/`panic` and template types. |
 | **Runs your program** | The **Run** button in the code panel writes the program to a temporary folder, invokes the real toolchain, and shows exit code, stdout and stderr. |
-| **Problems panel** | Structural checks (missing Start, unreachable nodes, duplicate declarations, value loops) plus the generator's per-target warnings, each linking back to its node. |
-| **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. |
+| **Problems panel** | Structural checks (missing Start, unreachable nodes, duplicate declarations, value loops), the generator's per-target warnings, and a **Check syntax** action that compiles or parses the generated target — no run. Graph diagnostics link back to their node. |
+| **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. The **Import** node also has a library catalog: every entry is selectable, the target's own import line is written when it has one, and entries this target cannot import are marked in the picker. Standard libraries plus common packages such as NumPy, pandas, YAML, CSV, Pillow, SQLAlchemy, Flask, fmt, Newtonsoft.Json, Gin, Serde, Jackson, GoogleTest, Cobra, Axum, Gson, LuaSocket, DBI and pgvector. External packages are flagged in **Problems** with the install command, including when a qualified call such as `np.mean` or `fmt::format` uses the package without an Import node. |
 | **Watch the logic run** | **Simulate** pulses the nodes and wires in the order the program executes them — If/While/For Each decide their branch from the values on the data wires, loops repeat, called functions are stepped into — at a pace you can follow. Escape stops it, and the canvas is never modified. |
-| **Find, tidy, read** | A search bar above the canvas rings every node whose name, value or type matches; **Organize** stacks the graph into padded columns with nothing overlapping; **Python** shows the whole script beside the canvas, regenerated as you edit. |
+| **Find, tidy, read** | A search bar above the canvas rings every node whose name, value or type matches; **Organize** lays the graph out from its wires, in execution order, with nothing overlapping; **Preview** shows the whole script beside the canvas, regenerated as you edit. |
 | **Guided starting points** | **Sample** opens 22 ready-made graphs — a first variable, comparisons, loops that count up, down, stop or skip, list and text handling, functions with and without a loop inside, and try/catch — each wired the way the generators expect and each printing something you can check. |
 | **Same output everywhere** | A list prints the way Python prints it, `[1, 2, 3]` and `['red', 'green']`, in Python, C++, C#, Go, Rust, Java, Lua and Perl. Booleans are the one deliberate difference (`True` in Python and C#, `true` in most, `1` in Perl, which has no boolean type). |
 
@@ -96,9 +96,9 @@ npm run build:exe    # portable Windows executable in release/DimensionalCoder.e
 
 ```
 ┌───────────────┬──────────────────────────────────────┬──────────────┐
-│   Palette     │ Toolbar: Target · Undo · Organize ·… │  Python      │
+│   Palette     │ Toolbar: Target · Undo · Organize ·… │  Preview     │
 │  (search +    ├──────────────────────────────────────┤  (optional)  │
-│   node list)  │ Search: [ by name, value or type ]   │  main.py     │
+│   node list)  │ Search: [ by name, value or type ]   │  main.*      │
 │               ├──────────────────────────────────────┤  live,       │
 │               │        Canvas (node graph)           │  scrollable  │
 └───────────────┴──────────────────────────────────────┴──────────────┘
@@ -108,7 +108,7 @@ npm run build:exe    # portable Windows executable in release/DimensionalCoder.e
 Click a node to drop it in the middle of the canvas, or drag it to a spot.
 
 **Toolbar.** Target language, node/link counts, Undo/Redo, Problems, **Organize**, **Simulate**,
-Group/Ungroup, Delete, API Docs, Save, Open, **Sample** (a menu of presets), Clear, **Python** (the
+Group/Ungroup, Delete, API Docs, Save, Open, **Sample** (a menu of presets), Clear, **Preview** (the
 side panel) and **Generate Code**.
 
 **Sample presets.** The Sample menu replaces the canvas with a working graph. Every preset is wired the
@@ -126,9 +126,16 @@ another target, and is a single undo step. The menu scrolls; between them the pr
 it holds, or its type. Matching nodes get a yellow ring and the bar counts them; nothing in the graph
 changes and the query is not saved with it.
 
-**Organize.** Stacks the nodes into the columns they already sit in, with padding between them, then
-pushes the columns apart by their widest node — so nothing overlaps and the whole script fits on
-screen. Only positions change, and it is one undo step.
+**Organize.** Lays the graph out from its wires, not from where the nodes happened to sit:
+
+- The main flow runs top to bottom in execution order; loop bodies follow their loop, If branches
+  follow the If, and the join after them comes next.
+- Value nodes sit in columns to the left of the node that consumes them, so data wires always run
+  left-to-right and never cross back.
+- A function and its body form their own block to the right of the main flow, one function per block,
+  with that function's value nodes kept beside it.
+- Unreachable nodes and Group boxes are collected below the blocks. Only positions change, and it is
+  one undo step.
 
 **Simulate.** Pulses each node and the wire that reached it in the order the program runs, a little
 over one step a second. If takes its Then or Else branch from the values on the data wires, While
@@ -138,9 +145,9 @@ cleanup and then ends the run. The canvas pans to keep the active node in view. 
 button, or `Escape` ends the run — it only reads the graph, so nothing is edited and no undo step is
 added.
 
-**Python panel.** The **Python** button opens a panel on the right with the entire graph written out as
-Python, regenerated on every edit. Python is the reference target, so this is the script the graph
-means even while the toolbar is set to another language.
+**Preview panel.** The **Preview** button opens a panel on the right with the entire graph written out
+in the selected target, regenerated on every edit and whenever Target changes. Its header names the
+target and the file it would be saved as (`main.py`, `main.go`, `Main.java`, …).
 
 **Canvas.** White pins are *flow* (statement order); coloured pins are *values*. A flow pin connects
 only to a flow pin, and a value pin only to a value pin. Each input accepts one link; starting a new
@@ -150,10 +157,14 @@ the code shape that node writes in the selected target.
 **Code panel (Generate Code).** Tabs for all ten targets, with warnings per target, plus Copy,
 Save file, Export all, and **Run**.
 
-**Problems panel.** Structural and generator diagnostics. Clicking a problem centres its node.
+**Problems panel.** Structural and generator diagnostics, plus **Check syntax**. The check uses the
+active target's real compiler or parser (`py_compile`, `g++ -fsyntax-only`, `dotnet build`, `go build`,
+`rustc --emit=metadata`, `javac`, Lua `luac -p` (or `loadfile`) or `perl -c`) and reports its output
+without running the program. SQL needs a live PostgreSQL server and assembly needs Linux, so those two explain why they
+were not checked. Clicking a problem centres its node.
 
-**API Docs panel.** The standard library reference for the selected target, generated from the node
-catalog.
+**API Docs panel.** The reference for the selected target: language syntax, built-in node operations and
+the library catalog behind the Import node — standard libraries plus common specialized packages.
 
 Keyboard: `Ctrl+S` save, `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo, `F` fit the graph,
 `Delete` remove the selection, `Escape` stop a running **Simulate**.
@@ -261,14 +272,16 @@ DimensionalCoder/
 │   ├── ast_parser.py       CPython ast + tokenize → JSON (used by the importer)
 │   ├── generate-node-docs.ts  Regenerates docs/nodes.md from the node catalog
 │   ├── codegen-test.ts     Emits a set of graphs for every target (verification harness)
+│   ├── check-libraries.ts  Catalog contract check: imports, install commands and call hints
 │   └── import-test.ts      Imports source files and regenerates code (round-trip harness)
 ├── src/
-│   ├── model/              Types, registry, built-ins (with the Lua/Perl emitters), store, presets,
-│   │                        arrange, search, tooltip snippets, simulation, save/load, validation
+│   ├── model/              Types, registry, built-ins (with the Lua/Perl emitters), library catalog,
+│   │                        store, presets, arrange, search, tooltip snippets, simulation,
+│   │                        save/load, validation
 │   ├── import/             Tokenizer + CPython importers, AST→graph builder, loop lowering
 │   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), lua, perl, sql
 │   │                        and asm modules
-│   ├── components/         Palette, Toolbar, Search bar, Python panel, Code panel, Problems, API docs
+│   ├── components/         Palette, Toolbar, Search bar, Preview panel, Code panel, Problems, API docs
 │   ├── docs/api.ts         Language/API reference content shown in the Docs panel
 │   ├── nodes/              React Flow node renderers
 │   └── App.tsx             Canvas, import/save wiring, Convert box
@@ -326,10 +339,10 @@ npm run docs:nodes
 | Assembly Run refuses | The assembly target is Linux x86-64; run it on Linux or WSL. |
 | A node is missing from the palette | That node has no emitter for the selected target — switch target or check [docs/nodes.md](docs/nodes.md). |
 | Search rings nothing | Every word must appear in the node's name, a value it holds or its type; try a single word or check the target's spelling. |
-| Organize moved a node you had placed | Columns follow the node's left edge, and a grouped node moves with its group. `Ctrl+Z` restores the previous positions. |
+| Organize moved a node you had placed | Organize rebuilds the layout from the wires and execution order, so manual spacing is replaced. A grouped node moves as one box with its children, and `Ctrl+Z` restores the previous positions. |
 | **Simulate** does nothing | It needs a Start node; load a sample or add Start and try again. |
 | **Simulate** ends at a Try's cleanup | That Try has a Finally but no Catch, so the raised error travels on after the cleanup. Add a Catch branch to keep the flow going. |
-| The Python panel is empty | It needs a Start node; until one is on the canvas there is nothing to write. |
+| The Preview panel is empty | It needs a Start node; until one is on the canvas there is nothing to write. |
 | A statement became a Raw Code node | The construct has no node yet; edit the text or use Convert. [docs/importing.md](docs/importing.md) lists every such case. |
 
 More: [docs/troubleshooting.md](docs/troubleshooting.md).

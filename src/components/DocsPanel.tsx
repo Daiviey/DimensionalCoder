@@ -48,7 +48,7 @@ export function DocsPanel({ open, language, onClose }: Props) {
           <div>
             <h2>API reference</h2>
             <span className="code-file">
-              {LANGUAGE_LABELS[active]} · {entries.length} entries · every entry can be generated from the palette
+              {LANGUAGE_LABELS[active]} · {entries.length} entries · syntax, built-in nodes and library imports
             </span>
           </div>
           <div className="code-actions">

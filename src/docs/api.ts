@@ -1,4 +1,5 @@
 import { BUILTIN_SPECS, type EmitCtx } from "../model/builtins";
+import { librariesFor, libraryInstall } from "../model/libraries";
 import { LANGUAGE_FILES, LANGUAGE_LABELS, type LanguageId } from "../model/types";
 
 export interface DocEntry {
@@ -13,6 +14,7 @@ export interface DocEntry {
 
 const CATEGORY_ORDER = [
   "Language",
+  "Libraries",
   "Math",
   "Strings",
   "Values",
@@ -827,7 +829,21 @@ export function docsFor(language: LanguageId): DocEntry[] {
     } satisfies DocEntry;
   });
 
-  const entries = [...CORE[language], ...library];
+  // The Import node's catalog is the per-target library reference: standard
+  // libraries and the specialized packages people install on top of them.
+  const packages = librariesFor(language).map((entry) => {
+    const line = entry.imports[language] ?? "";
+    const install = libraryInstall(language, entry.id);
+    return {
+      category: "Libraries",
+      name: `${entry.label} · ${entry.group}`,
+      signature: line,
+      summary: install ? `${entry.summary} Install: ${install}` : entry.summary,
+      example: entry.examples?.[language] ?? line,
+    } satisfies DocEntry;
+  });
+
+  const entries = [...CORE[language], ...packages, ...library];
   cache.set(language, entries);
   return entries;
 }

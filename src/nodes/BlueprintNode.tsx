@@ -3,10 +3,12 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { BlueprintNode as BlueprintNodeType } from "../model/types";
 import { H } from "../model/types";
 import { getDefinition, DOMAIN_COLORS } from "../model/registry";
+import { libraryImport, libraryOptions } from "../model/libraries";
 import { useStudio } from "../model/store";
 import { matchesSearch } from "../model/search";
 import { nodeCode } from "../model/nodeCode";
-import { LANGUAGE_LABELS } from "../model/types";
+import { fieldPlaceholder, operatorLabel } from "../model/languageSyntax";
+import { LANGUAGE_LABELS, type FieldOption } from "../model/types";
 
 const OP_OPTIONS: Record<string, string[]> = {
   Math: ["+", "-", "*", "/", "%"],
@@ -19,24 +21,31 @@ function Field({
   value,
   onChange,
   options,
+  placeholder,
   width = "100%",
   rows,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  options?: string[];
+  options?: (string | FieldOption)[];
+  placeholder?: string;
   width?: string;
   rows?: number;
 }) {
+  // A canonical value can be shown with the target's spelling: the select still
+  // stores `and` or `!=`, while C++ displays `&&` and SQL displays `<>`.
+  const choices = options?.map((option) =>
+    typeof option === "string" ? { value: option, label: option } : option,
+  );
   return (
     <label className="nf" style={{ width }}>
       <span className="nf-label">{label}</span>
-      {options ? (
+      {choices ? (
         <select className="nf-input" value={value} onChange={(e) => onChange(e.target.value)}>
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {o}
+          {choices.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -45,12 +54,18 @@ function Field({
         <textarea
           className="nf-input nf-code"
           rows={rows}
+          placeholder={placeholder}
           spellCheck={false}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
-        <input className="nf-input" value={value} onChange={(e) => onChange(e.target.value)} />
+        <input
+          className="nf-input"
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
       )}
     </label>
   );
@@ -62,10 +77,15 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
   const search = useStudio((s) => s.search);
   const language = useStudio((s) => s.language);
   if (!def) return null;
+  const importLibrary = def.id === "flow.import" ? String(data.library ?? "") : "";
+  const importText =
+    def.id === "flow.import" && importLibrary
+      ? libraryImport(language, importLibrary)
+      : undefined;
   const hit = matchesSearch(data, search);
   // The tooltip ends with the code this node writes, so the reader sees the
   // structure as well as the prose.
-  const snippet = nodeCode(def, language);
+  const snippet = nodeCode(def, language, data);
 
   const color = DOMAIN_COLORS[def.domain] ?? "#64748b";
   const set = (patch: Record<string, string>) => update(id, patch);
@@ -106,6 +126,7 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
         : ["-"]
       : OP_OPTIONS[def.domain] ?? [];
   const opOptions = baseOps.includes(currentOp) ? baseOps : [currentOp, ...baseOps];
+  const opChoices = opOptions.map((op) => ({ value: op, label: operatorLabel(language, op) }));
 
   return (
     <div
@@ -190,7 +211,7 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
               label="Op"
               width="70px"
               value={currentOp}
-              options={opOptions}
+              options={opChoices}
               onChange={(v) => set({ op: v })}
             />
           )}
@@ -200,16 +221,44 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
           {def.kind === "comment" && (
             <Field label="Text" value={String(data.text ?? "")} onChange={(v) => set({ text: v })} />
           )}
-          {def.fields?.map((field) => (
-            <Field
-              key={field.id}
-              label={field.label}
-              width={field.width}
-              rows={field.rows}
-              value={String(data[field.id] ?? "")}
-              onChange={(v) => set({ [field.id]: v })}
-            />
-          ))}
+          {def.fields?.map((field) => {
+            const isLibrary = def.id === "flow.import" && field.libraryOptions;
+            const isImportText = def.id === "flow.import" && field.id === "text";
+            // A selected library shows its line for the current target. Editing
+            // that line turns the node back into a custom statement, so the
+            // picker never overwrites text the user typed.
+            const value =
+              isImportText && importText
+                ? importText
+                : String(data[field.id] ?? "");
+            return (
+              <Field
+                key={field.id}
+                label={field.label}
+                width={field.width}
+                rows={field.rows}
+                options={
+                  isLibrary
+                    ? libraryOptions(language, importLibrary)
+                    : field.options
+                }
+                placeholder={fieldPlaceholder(def.id, field.id, language)}
+                value={value}
+                onChange={(v) => {
+                  if (isLibrary) {
+                    const line = libraryImport(language, v);
+                    set(line ? { library: v, text: line } : { library: "" });
+                    return;
+                  }
+                  if (isImportText && importLibrary) {
+                    set({ text: v, library: "" });
+                    return;
+                  }
+                  set({ [field.id]: v });
+                }}
+              />
+            );
+          })}
         </div>
 
         {dataOutputs.length > 0 && (

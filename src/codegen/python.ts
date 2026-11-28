@@ -166,7 +166,13 @@ export class PythonGenerator extends BaseGenerator {
     return top.op === op && PY_ASSOCIATIVE.has(op) ? text : `(${text})`;
   }
   protected callExpr(fn: string, args: string[]): string {
-    return `${this.identifier(fn)}(${args.join(", ")})`;
+    // A qualified library call keeps its receiver: `math.sqrt`, `np.mean` and
+    // `json.loads` are attribute lookups, not one long identifier.
+    const name = fn
+      .split(".")
+      .map((piece) => this.identifier(piece))
+      .join(".");
+    return `${name}(${args.join(", ")})`;
   }
   protected lengthExpr(arg: string, _type: PortType): string {
     return `len(${arg})`;

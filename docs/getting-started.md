@@ -29,7 +29,7 @@ the current target language can express, grouped by domain. Type in its search b
    - **Coloured pins** (left/right) are *values*. They carry data.
 3. Drag from the `result` pin of **Add** to the `Value` pin of **Declare Variable**, and from
    **Get Variable** into **Print**. The `2 + 3` result is now printed.
-4. Press **Generate Code** and read the Python tab.
+4. Press **Generate Code** and read the tab for the selected target (Python by default).
 
 ```python
 x = (2 + 3)
@@ -55,18 +55,32 @@ print(x)
   it. A node the target cannot express says so in the snippet instead of showing code that would not
   be emitted. The same content is in the **API Docs** panel per target.
 
-## 4. Tidy the canvas and read the Python
+## 4. Tidy the canvas and read the preview
 
-**Organize** in the toolbar tidies the graph without changing it:
+**Organize** in the toolbar tidies the graph from its wires without changing it:
 
-- Nodes whose left edges already line up stay in one column, and each column is stacked top to bottom
-  with padding between the nodes.
-- Columns are pushed apart by the widest node in the one before, so a wide node cannot reach into the
-  next column and nothing overlaps.
+- The main flow reads top to bottom in execution order: a loop body follows its loop header, If
+  branches follow the If, and the join after them comes next.
+- Value nodes move into columns left of the node that consumes them, so data wires run left-to-right.
+- Each function and its body sit in their own block to the right of the main flow, with that
+  function's value nodes beside them. Unreachable nodes and Group boxes are collected below.
 - Only positions change: names, links and warnings are untouched, and the whole move is one undo step.
   A Group moves as one box, and the nodes inside it keep their places.
 
 The view frames the tidied graph afterwards, so the whole script is in sight at once.
+
+**Libraries.** An **Import** node's Library menu lists the whole catalog, not only the packages the
+current target can import; unavailable entries are marked and the Problems panel explains the
+mismatch. The matching import line is written for the selected target. External packages also get a
+**Problems** reminder with the install command (`pip install numpy`, `cargo add serde`, …). Use
+**Call Function** with a qualified name such as `numpy.mean` or `fmt::format` to call into it; the same
+reminder fires even when the call has no Import node. Method calls on a known receiver such as `np` or
+`pd` are detected too. The **API Docs** panel has the full per-target library list and install notes.
+
+**Checking syntax.** Open **Problems** and press **Check syntax** to compile or parse the generated code
+for the current target without running it. Python, C++, C#, Go, Rust, Java, Lua and Perl use their real
+toolchains when installed. SQL needs a live PostgreSQL server and assembly needs Linux, so the panel says
+when those cannot be checked rather than pretending they passed.
 
 **Simulate** walks the program the way it actually runs. It follows the exec wires from Start and
 pulses each node and the wire that reached it, a little over one step a second: If takes its Then or
@@ -77,10 +91,10 @@ error. The
 active node is framed if it is about to leave the view. **■ Stop**, the same button again, or Escape
 ends the run; it only reads the graph, so nothing on the canvas changes and no undo step is added.
 
-**Python** opens a panel beside the canvas with the entire graph written out as Python, regenerated as
-you edit. Python is the reference target, so this is the script the graph means even when the toolbar
-is set to C++ or Go; the code panel's own tabs still show every target. `×` closes the panel and the
-button toggles it again.
+**Preview** opens a panel beside the canvas with the entire graph written out in the selected target,
+regenerated as you edit and when you change Target. The header names the language and its usual file
+(`main.py`, `main.go`, `Main.java`, …); `×` closes the panel and the button toggles it again. The code
+panel's own tabs still show every target at once.
 
 ## 5. Find a node
 

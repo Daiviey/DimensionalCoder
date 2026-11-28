@@ -7,6 +7,7 @@ import type {
 } from "../model/types";
 import { getDefinition } from "../model/registry";
 import { getBuiltin, type BuiltinSpec } from "../model/builtins";
+import { libraryImport } from "../model/libraries";
 import type { CodeGenerator, GenerateResult } from "./types";
 
 /**
@@ -727,16 +728,19 @@ export abstract class BaseGenerator implements CodeGenerator {
           this.emitLines(lines, depth, this.stmtContinue());
           cur = this.execTargets(cur, "execOut")[0];
           continue;
-        case "import":
+        case "import": {
           // Imports belong in the file header, not in the middle of the flow. A
           // target that keeps the source's order can place what came first.
+          const selected = String(node.data.library ?? "").trim();
+          const imported = selected ? libraryImport(this.id, selected) : undefined;
           this.beforeHeader(lines, depth, gap);
           this.collectImport(
-            String(node.data.text ?? ""),
+            imported ?? String(node.data.text ?? ""),
             Math.min(Number(node.data.gap ?? 0) || 0, 2),
           );
           cur = this.execTargets(cur, "execOut")[0];
           continue;
+        }
         case "raw": {
           const text = String(node.data.text ?? "");
           if (depth === 0 && this.fileScopeRaw(text, node.id)) {

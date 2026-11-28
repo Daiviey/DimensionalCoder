@@ -52,13 +52,13 @@ The catalog holds **89 nodes**: 47 structural nodes in 9 domains, and 42 standar
 | **Boolean**<br>A true/false constant. | `lit.boolean` | True | — | Value (boolean) | Value | all targets |
 | **Nothing**<br>The absence of a value (None/null/nil). | `lit.null` | None | — | Value (any) | Value | all targets |
 | **Object**<br>A keyed record built from values. | `lit.object` | {"key": value} | Value 1 (any), Value 2 (any), Value 3 (any), Value 4 (any), Value 5 (any), Value 6 (any), Value 7 (any), Value 8 (any) | Object (object) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **Set Property**<br>Write a named field of a value. | `value.set` | obj.field = value | Object (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl |
+| **Set Property**<br>Write a named field of a value. | `value.set` | obj.field = value | Object (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
 
 ## Data Structures
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Set Item**<br>Write a value into a list or record by index or key. | `list.set` | items[index] = value | List / Object (any), Index / Key (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl |
+| **Set Item**<br>Write a value into a list or record by index or key. | `list.set` | items[index] = value | List / Object (any), Index / Key (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
 | **List**<br>A list literal of values. | `list.literal` | [1, 2, 3] | — | List (list) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
 
 ## Math

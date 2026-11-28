@@ -95,8 +95,10 @@ export class PerlGenerator extends BaseGenerator {
     return op === "not" ? `(!${a})` : `(-${a})`;
   }
   protected callExpr(fn: string, args: string[]): string {
+    // Accept the Perl spelling (`List::Util::sum`) as well as the dotted one
+    // (`List.Util.sum`), so a library call has one form on every target.
     const name = fn
-      .split(".")
+      .split(/:{2}|\./)
       .map((piece) => this.identifier(piece))
       .join("::");
     return `${name}(${args.join(", ")})`;

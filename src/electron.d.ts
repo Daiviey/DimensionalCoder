@@ -36,6 +36,24 @@ export interface DesktopRunResult {
   hint?: string;
 }
 
+export interface DesktopSyntaxRequest {
+  language: string;
+  code: string;
+  filename?: string;
+}
+
+export interface DesktopSyntaxResult {
+  /** False when no compiler/parser for this target is installed or applicable. */
+  checked: boolean;
+  ok: boolean;
+  command?: string;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  timedOut?: boolean;
+  hint?: string;
+}
+
 export interface DesktopPythonAstReply {
   ok: boolean;
   /** `ast.parse` output from CPython, already converted to plain data. */
@@ -68,6 +86,7 @@ declare global {
       }>;
       openFile: (request?: DesktopOpenRequest) => Promise<DesktopOpenResult>;
       run: (request: DesktopRunRequest) => Promise<DesktopRunResult>;
+      checkSyntax: (request: DesktopSyntaxRequest) => Promise<DesktopSyntaxResult>;
       toolchains: () => Promise<DesktopToolchains>;
       pythonAst: (source: string) => Promise<DesktopPythonAstReply>;
     };

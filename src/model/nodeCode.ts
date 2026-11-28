@@ -1,4 +1,5 @@
 import { getBuiltin } from "./builtins";
+import { libraryImport } from "./libraries";
 import { SCRIPT_SNIPPETS } from "./scriptSnippets";
 import type { LanguageId, NodeDefinition } from "./types";
 
@@ -270,7 +271,12 @@ const SNIPPETS: Record<string, Snippets> = {
 export function nodeCode(
   def: NodeDefinition,
   language: LanguageId,
+  data?: Record<string, unknown>,
 ): { text: string; language: LanguageId } | null {
+  if (def.id === "flow.import" && data?.library) {
+    const line = libraryImport(language, String(data.library));
+    if (line) return { text: line, language };
+  }
   if (def.kind === "builtin") {
     const spec = getBuiltin(String(def.defaults?.builtin ?? ""));
     const api = spec?.api[language];

@@ -5,9 +5,9 @@ matters is plain TypeScript with no framework coupling, so the same modules run 
 Node test harnesses and in the docs generator.
 
 ```
-main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, PythonPanel, CodePanel, ProblemsPanel, DocsPanel)
+main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, PreviewPanel, CodePanel, ProblemsPanel, DocsPanel)
                      ├─ nodes/      (BlueprintNode, GroupNode)
-                     ├─ model/      (types, registry, builtins, store, io, validate, search)
+                     ├─ model/      (types, registry, builtins, languageSyntax, store, io, validate, search)
                      ├─ import/     (parse, pythonAst, toGraph, lower, ops)
                      └─ codegen/    (base + python/clike/sql/asm, index)
 ```
@@ -21,14 +21,16 @@ main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, Pyth
 | `types.ts` | `LanguageId`, `PortType`, `NodeKind`, `NodeDefinition`, `GraphNodeData`, handle-name helper `H`, per-language labels/filenames/notes. |
 | `registry.ts` | The catalog: every node definition (id, kind, domain, group, summary, description, pins, defaults, editable fields, supported languages). The palette, validator, docs and converters all read from here. |
 | `builtins.ts` | Standard-library operations (`str.upper`, `list.sort`, `math.pow`, …) with one emitter per target. `registry.ts` turns each spec into a `fn.<id>` node, so palette, codegen and API docs share one source of truth. |
+| `libraries.ts` | The Import node's library catalog: standard libraries and common specialized packages, each with the import line for every target that has one, the install command for third-party packages, and the qualified-call/receiver hints that identify a library used without an Import node. The picker lists the whole catalog; `validate.ts` turns any of those uses into a dependency reminder. |
 | `store.ts` | Zustand store: nodes, edges, language, the canvas search text, undo/redo history (100 snapshots), connection rules, node conversion, the preset loader, and `persist` (localStorage key `dimensional-coder`). |
 | `io.ts` | Save format (`dimensional-coder-graph`, version 1), tolerant loader, download helper. Also accepts the legacy `visual-code-studio-graph` format. |
-| `validate.ts` | Structural diagnostics: one Start node, reachability from Start, duplicate declarations, language support, missing inputs, data loops, function parameter checks. |
+| `validate.ts` | Structural diagnostics: one Start node, reachability from Start, duplicate declarations, language support, missing inputs, data loops, function parameter checks, and library dependency reminders from Import nodes, qualified calls or method receivers. |
 | `search.ts` | Case-insensitive search over a node's name, the values it holds and its type; the palette-style filter behind the canvas search bar. |
 | `nodeCode.ts` | The code line a node writes, shown at the end of its tooltip: the standard-library API for the selected target, and for structural nodes Python's `code` from the catalog plus a per-target table covering every target (a target that cannot express the node says so in the snippet). Lua and Perl shapes live in `scriptSnippets.ts`, because `end` blocks and `$` sigils have no C-like equivalent. |
-| `presets.ts` | The 22 ready-made graphs behind the Sample menu, as plain node data and wires: arithmetic, hello, evenodd, grade, rangecheck, cleantext, ifelse, loop, sumloop, countdown, breakout, skip, table, lists, average, sortlist, words, textbuild, foreach, errors, function and sumfn. `store.loadPreset` gives every node a fresh id; the authored positions say which column a node belongs to, and the canvas tidies the rows once the nodes are measured. |
+| `languageSyntax.ts` | The canvas-facing syntax for each target: operator labels for the node dropdown and placeholder examples for empty syntax fields. It also holds pristine Raw Code and Import defaults, so a new node starts with a line the selected target can read. |
+| `presets.ts` | The 22 ready-made graphs behind the Sample menu, as plain node data and wires: arithmetic, hello, evenodd, grade, rangecheck, cleantext, ifelse, loop, sumloop, countdown, breakout, skip, table, lists, average, sortlist, words, textbuild, foreach, errors, function and sumfn. `store.loadPreset` gives every node a fresh id; the canvas lays the graph out from its wires once the nodes are measured, so the authored positions are only a starting point. |
 | `simulate.ts` | The **Simulate** walk: follows the exec wires in the order the program runs, evaluates the data wires far enough to choose If/While branches and For Each items, repeats loop bodies, enters called functions, and returns the node-and-wire sequence the canvas pulses. It only reads the graph, so a run adds no undo step. |
-| `arrange.ts` | The **Organize** layout: keeps the graph's columns, stacks each one with padding, and separates the columns by their widest node. Pure positions, no graph edits; groups move as one box. |
+| `arrange.ts` | The **Organize** layout: walks the exec wires to sequence the main flow, puts value nodes in columns left of their consumers, gives each function (and its value nodes) its own block, and collects unreachable nodes and Group boxes below. Pure positions, no graph edits; groups move as one box. |
 
 **Node kinds** are the contract between the UI and the generators: `start`, `literal`, `variable`,
 `declare`, `assign`, `setitem`, `binary`, `unary`, `call`, `builtin`, `print`, `comment`, `raw`,
@@ -46,8 +48,9 @@ draws collapsible groups; grouped nodes are re-parented in the store. `SearchBar
 it keeps the query in the store, and `BlueprintNode` rings the nodes that match, so searching never
 touches the graph or its undo history. The node tooltip is also rendered there: description first,
 then the code shape from `nodeCode.ts` under a language label. The toolbar's **Sample** button opens
-the preset menu that `store.loadPreset` fills the canvas from. `PythonPanel` is a third grid column of
-`.app`: it regenerates the graph's Python on every edit and is toggled from the toolbar.
+the preset menu that `store.loadPreset` fills the canvas from. `PreviewPanel` is a third grid column of
+`.app`: it regenerates the graph in the selected target on every edit and target change, and is toggled
+from the toolbar.
 
 ### 3. Code generation (`src/codegen`)
 
@@ -106,7 +109,7 @@ nodes + edges        (layout: ROW 190, BRANCH_DX 360, EXPR_DX 340, main column 6
 ### 5. Desktop bridge (`electron`)
 
 The renderer is sandboxed (`contextIsolation: true`, `nodeIntegration: false`). `preload.cjs` exposes
-exactly five calls on `window.studio`:
+exactly six calls on `window.studio`:
 
 | Renderer call | IPC channel | Main-process work |
 |---|---|---|
@@ -114,6 +117,7 @@ exactly five calls on `window.studio`:
 | `saveFile(options)` | `studio:save-file` | Native save dialog, writes UTF-8 text. |
 | `openFile(options)` | `studio:open-file` | Native open dialog, returns `{ name, path, content }`. |
 | `run(request)` | `studio:run` | Writes the program to a temp folder, compiles/runs it with the real toolchain, returns exit code, stdout, stderr, duration and a hint when a tool is missing. |
+| `checkSyntax(request)` | `studio:check-syntax` | Writes the generated file to a temp folder and compiles/parses it without running it; returns `checked`, compiler output, duration and a hint. SQL and non-Linux assembly return `checked: false`. |
 | `toolchains()` | `studio:toolchains` | Probes `python`/`py`, `g++`/`clang++`, `dotnet`, `go`, `rustc`, `javac`+`java`, `psql`, `gcc`. |
 
 `app.setName("DimensionalCoder")` keeps the window and user-data folder named consistently.
@@ -133,6 +137,7 @@ source ─┤                                   ├─→ Stmt/Expr ─→ nodes
 
 nodes + edges ─┬─ validateGraph → diagnostics (Problems panel)
                ├─ generateCode(target) → code + warnings (Code panel, Run)
+               ├─ Check syntax → compiler/parser output (Problems panel, no run)
                └─ serializeGraph → .json (Save, then Open)
 ```
 

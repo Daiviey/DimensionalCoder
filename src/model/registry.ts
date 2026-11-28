@@ -335,12 +335,15 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     group: "Entry",
     summary: "Bring a library into the generated program.",
     description:
-      "Emits the import statement exactly as written for Python (`import argparse`, `from pathlib import Path`). Targets without a module system emit it as a note, since DimensionalCoder's standard-library nodes already pull in what they need.",
+      "Pick a common standard library or a specialized package from the Library menu, and the node writes that target's own import line: `import numpy as np`, `#include <fmt/format.h>`, `using System.Text.Json;`, `import \"encoding/json\"` or `use serde_json;`. Switch the Target and the line follows the language. Select Custom statement to write any import yourself, including one DimensionalCoder does not list. Call Function and Method Call then use the imported API.",
     inputs: [],
     outputs: [],
     isStatement: true,
-    defaults: { text: "import math" },
-    fields: [{ id: "text", label: "Statement" }],
+    defaults: { text: "import math", library: "" },
+    fields: [
+      { id: "library", label: "Library", libraryOptions: true },
+      { id: "text", label: "Statement" },
+    ],
   },
   {
     id: "flow.raw",

@@ -12,8 +12,8 @@ interface Props {
   onArrange: () => void;
   onSimulate: () => void;
   simulating: boolean;
-  onPython: () => void;
-  pythonOpen: boolean;
+  onPreview: () => void;
+  previewOpen: boolean;
   problemCounts: { errors: number; warnings: number };
 }
 
@@ -26,8 +26,8 @@ export function Toolbar({
   onArrange,
   onSimulate,
   simulating,
-  onPython,
-  pythonOpen,
+  onPreview,
+  previewOpen,
   problemCounts,
 }: Props) {
   const language = useStudio((s) => s.language);
@@ -99,7 +99,7 @@ export function Toolbar({
           className="tb-btn"
           onClick={onArrange}
           disabled={nodes.length < 2}
-          title="Tidy the canvas: stack each column with padding and move the columns apart, so nothing overlaps"
+          title="Tidy the canvas from the wires: execution order down the main flow, values to the left, functions in their own blocks, nothing overlapping"
         >
           Organize
         </button>
@@ -137,7 +137,7 @@ export function Toolbar({
         <button
           className="tb-btn"
           onClick={onDocs}
-          title="Browse the standard library reference for every target language"
+          title="Browse language syntax, built-in nodes and library imports for every target"
         >
           API Docs
         </button>
@@ -184,11 +184,11 @@ export function Toolbar({
           Clear
         </button>
         <button
-          className={`tb-btn ${pythonOpen ? "active" : ""}`}
-          onClick={onPython}
-          title="Show the whole graph written out as Python beside the canvas"
+          className={`tb-btn ${previewOpen ? "active" : ""}`}
+          onClick={onPreview}
+          title={`Show the whole graph written out as ${LANGUAGE_LABELS[language]} beside the canvas`}
         >
-          Python
+          Preview
         </button>
         <button className="tb-btn primary" onClick={onGenerate} title="Show the code for every target">
           Generate Code

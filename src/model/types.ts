@@ -31,12 +31,21 @@ export interface PortDef {
  * An editable text field on a node (a method name, a member name, extra
  * arguments). The value lives in the node's data under `id`.
  */
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
 export interface FieldDef {
   id: string;
   label: string;
   width?: string;
   /** Show a multi-line text area with this many rows instead of a single line. */
   rows?: number;
+  /** Fixed choices for a select field. */
+  options?: FieldOption[];
+  /** Fill a select field from the target's library catalog. */
+  libraryOptions?: boolean;
 }
 
 /** The semantic category of a node, understood by every code generator. */
@@ -137,6 +146,8 @@ export interface GraphNodeData extends Record<string, unknown> {
   declType?: string;
   /** SQL return type kept from an imported function header, e.g. "bigint". */
   returnType?: string;
+  /** Library id chosen on an Import node, e.g. "json". */
+  library?: string;
 }
 
 export type BlueprintNode = Node<GraphNodeData, string>;
