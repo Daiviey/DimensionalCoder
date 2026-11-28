@@ -26,6 +26,16 @@ instead of running anything. DimensionalCoder skips that alias, prefers a per-us
 `%LOCALAPPDATA%\Programs\Python\Python3*`, and falls back to the `py` launcher. If Python-based import
 keeps failing, check `py -3 --version` in a terminal.
 
+## Simulation
+
+- **Simulate does nothing.** It needs a Start node; load a sample or add one, then try again. The
+  button shows the note instead of running.
+- **Simulate ends at a Try's cleanup.** That Try has a Finally but no Catch, so the raised error keeps
+  travelling after the cleanup, as it would in the source. Add a Catch branch to keep the flow going.
+- **A run stops sooner than the program would.** Runs are capped at 80 loop iterations, 800 steps and
+  8 nested calls so a runaway loop cannot hang the canvas; a node the simulator cannot evaluate
+  (an unrecognised library call) counts as empty, which makes a condition false.
+
 ## Lua and Perl specifics
 
 - **Samples overlap and open off-screen?** They should not: loading one tidies the graph once React
