@@ -1,0 +1,261 @@
+import { memo } from "react";
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import type { BlueprintNode as BlueprintNodeType } from "../model/types";
+import { H } from "../model/types";
+import { getDefinition, DOMAIN_COLORS } from "../model/registry";
+import { useStudio } from "../model/store";
+import { matchesSearch } from "../model/search";
+import { nodeCode } from "../model/nodeCode";
+import { LANGUAGE_LABELS } from "../model/types";
+
+const OP_OPTIONS: Record<string, string[]> = {
+  Math: ["+", "-", "*", "/", "%"],
+  Logic: ["==", "!=", "<", "<=", ">", ">=", "and", "or"],
+  Strings: ["+"],
+};
+
+function Field({
+  label,
+  value,
+  onChange,
+  options,
+  width = "100%",
+  rows,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options?: string[];
+  width?: string;
+  rows?: number;
+}) {
+  return (
+    <label className="nf" style={{ width }}>
+      <span className="nf-label">{label}</span>
+      {options ? (
+        <select className="nf-input" value={value} onChange={(e) => onChange(e.target.value)}>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      ) : rows ? (
+        // A multi-line field is where a Raw Code node shows and edits its source.
+        <textarea
+          className="nf-input nf-code"
+          rows={rows}
+          spellCheck={false}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <input className="nf-input" value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </label>
+  );
+}
+
+function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>) {
+  const def = getDefinition(data.definitionId);
+  const update = useStudio((s) => s.updateNodeData);
+  const search = useStudio((s) => s.search);
+  const language = useStudio((s) => s.language);
+  if (!def) return null;
+  const hit = matchesSearch(data, search);
+  // The tooltip ends with the code this node writes, so the reader sees the
+  // structure as well as the prose.
+  const snippet = nodeCode(def, language);
+
+  const color = DOMAIN_COLORS[def.domain] ?? "#64748b";
+  const set = (patch: Record<string, string>) => update(id, patch);
+
+  const dataInputs = def.inputs;
+  const dataOutputs = def.outputs;
+
+  // Every statement except Start is entered through its flow pin; Return ends
+  // a function so it has an input pin but no output pin.
+  const hasExecIn = !!def.isStatement && def.kind !== "start";
+  const execOutHandles: { id: string; label: string }[] =
+    def.kind === "if"
+      ? [
+          { id: H.execOutThen, label: "Then" },
+          { id: H.execOutElse, label: "Else" },
+        ]
+      : def.kind === "while" || def.kind === "with" || def.kind === "foreach"
+        ? [
+            { id: H.execOutBody, label: "Body" },
+            { id: H.execOut, label: "After" },
+          ]
+        : def.kind === "try"
+          ? [
+              { id: H.execOutBody, label: "Body" },
+              { id: H.execOutCatch, label: "Catch" },
+              { id: H.execOutFinally, label: "Finally" },
+              { id: H.execOut, label: "After" },
+            ]
+        : def.isStatement && def.kind !== "return"
+          ? [{ id: H.execOut, label: "" }]
+          : [];
+
+  const currentOp = String(data.op ?? "+");
+  const baseOps =
+    def.kind === "unary"
+      ? def.id === "logic.not"
+        ? ["not"]
+        : ["-"]
+      : OP_OPTIONS[def.domain] ?? [];
+  const opOptions = baseOps.includes(currentOp) ? baseOps : [currentOp, ...baseOps];
+
+  return (
+    <div
+      className={`bp-node ${selected ? "selected" : ""} ${hit ? "search-hit" : ""}`}
+      style={{ ["--accent" as string]: color }}
+    >
+      <div className="bp-tip" role="tooltip">
+        <strong>{def.label}</strong>
+        <em>
+          {def.domain} › {def.group}
+        </em>
+        <p>{def.description}</p>
+        {snippet && (
+          <pre className="bp-tip-code">
+            <span className="bp-tip-code-lang">{LANGUAGE_LABELS[snippet.language]}</span>
+            <code>{snippet.text}</code>
+          </pre>
+        )}
+      </div>
+
+      <div className="bp-header">
+        <span className="bp-dot" />
+        {data.label || def.label}
+      </div>
+
+      {hasExecIn && (
+        <Handle
+          type="target"
+          position={Position.Top}
+          id={H.execIn}
+          className="bp-handle exec"
+          title="Flow in"
+        />
+      )}
+
+      <div className="bp-body">
+        {dataInputs.length > 0 && (
+          <div className="bp-col">
+            {dataInputs.map((p) => (
+              <div className="bp-port-row" key={p.id}>
+                <Handle
+                  type="target"
+                  position={Position.Left}
+                  id={H.dataIn(p.id)}
+                  className="bp-handle data"
+                  title={`${p.label} · ${p.type}`}
+                />
+                <span className="bp-port-label">{p.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="bp-fields">
+          {def.kind === "literal" && def.id !== "list.literal" && def.id !== "lit.object" && (
+            def.id === "lit.boolean" ? (
+              <Field
+                label="Value"
+                value={String(data.value ?? "true")}
+                options={["true", "false"]}
+                onChange={(v) => set({ value: v })}
+              />
+            ) : (
+              <Field label="Value" value={String(data.value ?? "")} onChange={(v) => set({ value: v })} />
+            )
+          )}
+          {def.id === "list.literal" && (
+            <Field label="Items" value={String(data.value ?? "")} onChange={(v) => set({ value: v })} />
+          )}
+          {(def.kind === "declare" || def.kind === "assign" || def.kind === "variable") && (
+            <Field label="Name" value={String(data.varName ?? "")} onChange={(v) => set({ varName: v })} />
+          )}
+          {def.kind === "func" && (
+            <Field
+              label="Name"
+              value={String(data.varName ?? "")}
+              onChange={(v) => set({ varName: v })}
+            />
+          )}
+          {(def.kind === "binary" || def.kind === "unary") && (
+            <Field
+              label="Op"
+              width="70px"
+              value={currentOp}
+              options={opOptions}
+              onChange={(v) => set({ op: v })}
+            />
+          )}
+          {def.kind === "call" && def.id !== "call.len" && (
+            <Field label="Function" value={String(data.fnName ?? "")} onChange={(v) => set({ fnName: v })} />
+          )}
+          {def.kind === "comment" && (
+            <Field label="Text" value={String(data.text ?? "")} onChange={(v) => set({ text: v })} />
+          )}
+          {def.fields?.map((field) => (
+            <Field
+              key={field.id}
+              label={field.label}
+              width={field.width}
+              rows={field.rows}
+              value={String(data[field.id] ?? "")}
+              onChange={(v) => set({ [field.id]: v })}
+            />
+          ))}
+        </div>
+
+        {dataOutputs.length > 0 && (
+          <div className="bp-col outputs">
+            {dataOutputs.map((p) => (
+              <div className="bp-port-row" key={p.id}>
+                <span className="bp-port-label">{p.label}</span>
+                <Handle
+                  type="source"
+                  position={Position.Right}
+                  id={H.dataOut(p.id)}
+                  className="bp-handle data"
+                  title={`${p.label} · ${p.type}`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {execOutHandles.length > 0 && (
+        <div className="bp-exec-out">
+          {execOutHandles.map((h, i) => (
+            <Handle
+              key={h.id}
+              type="source"
+              position={Position.Bottom}
+              id={h.id}
+              className="bp-handle exec"
+              title={`Flow out${h.label ? `: ${h.label}` : ""}`}
+              style={{
+                left: `${((i + 0.5) / execOutHandles.length) * 100}%`,
+              }}
+            />
+          ))}
+          {execOutHandles.some((h) => h.label) && (
+            <div className="bp-exec-labels">
+              {execOutHandles.map((h) => (
+                <span key={h.id}>{h.label}</span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const BlueprintNode = memo(BlueprintNodeInner);

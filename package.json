@@ -1,0 +1,61 @@
+{
+  "name": "dimensional-coder",
+  "version": "0.1.0",
+  "description": "DimensionalCoder — a Blueprint-style visual coding studio that turns node graphs into Python, C++, C#, Go, Rust, Java, Lua, Perl, PostgreSQL and x86-64 assembly, and can import real source back into a graph",
+  "author": "LocalAI",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "electron": "electron .",
+    "start": "npm run build && electron .",
+    "build:exe": "npm run build && electron-builder --win portable",
+    "docs:nodes": "tsx scripts/generate-node-docs.ts"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.3.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  },
+  "build": {
+    "appId": "com.localai.dimensionalcoder",
+    "productName": "DimensionalCoder",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "scripts/ast_parser.py",
+        "to": "ast_parser.py"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ]
+    },
+    "portable": {
+      "artifactName": "DimensionalCoder.exe"
+    }
+  }
+}

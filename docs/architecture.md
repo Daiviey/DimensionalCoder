@@ -1,0 +1,149 @@
+# Architecture
+
+DimensionalCoder is an Electron app whose renderer is a React + React Flow canvas. Everything that
+matters is plain TypeScript with no framework coupling, so the same modules run in the app, in the
+Node test harnesses and in the docs generator.
+
+```
+main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, PythonPanel, CodePanel, ProblemsPanel, DocsPanel)
+                     ├─ nodes/      (BlueprintNode, GroupNode)
+                     ├─ model/      (types, registry, builtins, store, io, validate, search)
+                     ├─ import/     (parse, pythonAst, toGraph, lower, ops)
+                     └─ codegen/    (base + python/clike/sql/asm, index)
+```
+
+## Layers
+
+### 1. Model (`src/model`)
+
+| File | Responsibility |
+|---|---|
+| `types.ts` | `LanguageId`, `PortType`, `NodeKind`, `NodeDefinition`, `GraphNodeData`, handle-name helper `H`, per-language labels/filenames/notes. |
+| `registry.ts` | The catalog: every node definition (id, kind, domain, group, summary, description, pins, defaults, editable fields, supported languages). The palette, validator, docs and converters all read from here. |
+| `builtins.ts` | Standard-library operations (`str.upper`, `list.sort`, `math.pow`, …) with one emitter per target. `registry.ts` turns each spec into a `fn.<id>` node, so palette, codegen and API docs share one source of truth. |
+| `store.ts` | Zustand store: nodes, edges, language, the canvas search text, undo/redo history (100 snapshots), connection rules, node conversion, the preset loader, and `persist` (localStorage key `dimensional-coder`). |
+| `io.ts` | Save format (`dimensional-coder-graph`, version 1), tolerant loader, download helper. Also accepts the legacy `visual-code-studio-graph` format. |
+| `validate.ts` | Structural diagnostics: one Start node, reachability from Start, duplicate declarations, language support, missing inputs, data loops, function parameter checks. |
+| `search.ts` | Case-insensitive search over a node's name, the values it holds and its type; the palette-style filter behind the canvas search bar. |
+| `nodeCode.ts` | The code line a node writes, shown at the end of its tooltip: the standard-library API for the selected target, and for structural nodes Python's `code` from the catalog plus a per-target table covering every target (a target that cannot express the node says so in the snippet). Lua and Perl shapes live in `scriptSnippets.ts`, because `end` blocks and `$` sigils have no C-like equivalent. |
+| `presets.ts` | The 22 ready-made graphs behind the Sample menu, as plain node data and wires: arithmetic, hello, evenodd, grade, rangecheck, cleantext, ifelse, loop, sumloop, countdown, breakout, skip, table, lists, average, sortlist, words, textbuild, foreach, errors, function and sumfn. `store.loadPreset` gives every node a fresh id; the authored positions say which column a node belongs to, and the canvas tidies the rows once the nodes are measured. |
+| `simulate.ts` | The **Simulate** walk: follows the exec wires in the order the program runs, evaluates the data wires far enough to choose If/While branches and For Each items, repeats loop bodies, enters called functions, and returns the node-and-wire sequence the canvas pulses. It only reads the graph, so a run adds no undo step. |
+| `arrange.ts` | The **Organize** layout: keeps the graph's columns, stacks each one with padding, and separates the columns by their widest node. Pure positions, no graph edits; groups move as one box. |
+
+**Node kinds** are the contract between the UI and the generators: `start`, `literal`, `variable`,
+`declare`, `assign`, `setitem`, `binary`, `unary`, `call`, `builtin`, `print`, `comment`, `raw`,
+`expr`, `break`, `continue`, `import`, `if`, `while`, `func`, `return`, `raise`, `try`, `group`.
+
+**Handle naming** is shared: exec pins are `execIn`/`execOut`/`execOutThen`/`execOutElse`/
+`execOutBody`/`execOutCatch`/`execOutFinally`; data pins are `in-<portId>` and `out-<portId>`.
+
+### 2. Canvas (`src/App.tsx`, `src/nodes`, `src/components`)
+
+`App.tsx` owns the React Flow instance, import/save wiring, the language-aware Convert box, and the
+panels. `BlueprintNode` renders a node from its definition: flow pins, data pins, editable fields
+(single-line, dropdown, or a multi-line code box for Raw Code) and exec-out labels. `GroupNode`
+draws collapsible groups; grouped nodes are re-parented in the store. `SearchBar` sits above the canvas:
+it keeps the query in the store, and `BlueprintNode` rings the nodes that match, so searching never
+touches the graph or its undo history. The node tooltip is also rendered there: description first,
+then the code shape from `nodeCode.ts` under a language label. The toolbar's **Sample** button opens
+the preset menu that `store.loadPreset` fills the canvas from. `PythonPanel` is a third grid column of
+`.app`: it regenerates the graph's Python on every edit and is toggled from the toolbar.
+
+### 3. Code generation (`src/codegen`)
+
+`generateCode(language, nodes, edges)` builds a generator from a factory table and calls
+`generate()`. Every generator extends `BaseGenerator`, which owns the graph walk:
+
+1. Find the Start node and walk `execOut` links, emitting statements in order.
+2. Resolve data inputs on demand (`expr(nodeId)`), following `in-<port>` edges, with cycle
+   detection and static type inference (`staticType`).
+3. Recursively emit `if` / `while` / `try` / `func` bodies through their own exec pins.
+4. Collect imports (`ctx.use`) and verbatim directives (`Import` node) for the file header.
+5. Record a warning for every construct the target cannot express — a node that is skipped always
+   leaves a message naming it.
+6. `wrap(mainLines, funcLines)` assembles the final file for that language.
+
+Language-specific behaviour lives in the subclass: `python.ts`, `sql.ts`, `asm.ts`, and `clike.ts`,
+which is one engine configured per target (C++, C#, Go, Rust, Java) through a `Cfg` object. The base
+class exposes hooks a target overrides when it needs its own shape: `tryHeader`, `catchHeader`,
+`finallyHeader`, `finallyGuard` (C++ scope guard), `tryBlock` (Go `defer`/`recover`, Rust
+`catch_unwind`), `catchAllHeader`, `objectLiteral`, `stmtRaise`, `stmtSetItem`,
+`defaultReturn`/`defaultReturnWhenReturned`.
+
+List output is one rule shared by every target: `listElementType(raw)` reads a literal's items (all
+numbers is a number list, all quoted strings is a text list), `stmtDeclare(name, value, type, element)`
+passes that element type on for Java's `List<String>`, and each target prints through its own helper
+(`studioList`, `StudioList`, `studio_list`, `studio_item`) so a list reads exactly as Python prints it.
+
+### 4. Import (`src/import`)
+
+```
+source text
+   │  detectLanguage(name, text)
+   ▼
+parseSourceAsync  ── Python ──→ CPython ast via window.studio.pythonAst (scripts/ast_parser.py)
+   │                           └ fallback: parsePython (indentation parser)
+   └─ C-family ───────────────→ parseCLike (tokenizer + statement parser)
+   ▼
+Stmt[] / Expr[]      (language-neutral statement & expression model)
+   │  graphFromSource → toGraph.Builder
+   ▼
+nodes + edges        (layout: ROW 190, BRANCH_DX 360, EXPR_DX 340, main column 60, functions 1400)
+```
+
+- `parse.ts` holds the tokenizer, the shared expression parser, the Python indentation parser and the
+  C-like parser. It also exposes `detectLanguage`.
+- `pythonAst.ts` converts CPython's tree: comprehensions are rewritten into loops, loops are lowered,
+  calls map onto studio operations only when the argument count matches the node, and everything else
+  is either modelled exactly (dict writes, tuple unpacking, `enumerate`, `with`) or kept as source.
+- `lower.ts` is the shared loop lowering: counted loops (`for i in range`) and list loops become a
+  counter plus a `While`, with the bump placed so `continue` cannot skip it.
+- `ops.ts` maps call names (`strip`, `append`, `sorted`, …) onto built-in ids. Both importers and the
+  graph builder use it, so "does the canvas support this call?" has one answer.
+- `toGraph.ts` walks the statements and emits nodes: it wires exec pins, places expressions to the
+  left, nests branches in columns, keeps functions in their own column, and collects warnings.
+
+### 5. Desktop bridge (`electron`)
+
+The renderer is sandboxed (`contextIsolation: true`, `nodeIntegration: false`). `preload.cjs` exposes
+exactly five calls on `window.studio`:
+
+| Renderer call | IPC channel | Main-process work |
+|---|---|---|
+| `pythonAst(source)` | `studio:parse-python` | Finds a real CPython, runs `scripts/ast_parser.py -` with the source on stdin, returns the JSON tree. |
+| `saveFile(options)` | `studio:save-file` | Native save dialog, writes UTF-8 text. |
+| `openFile(options)` | `studio:open-file` | Native open dialog, returns `{ name, path, content }`. |
+| `run(request)` | `studio:run` | Writes the program to a temp folder, compiles/runs it with the real toolchain, returns exit code, stdout, stderr, duration and a hint when a tool is missing. |
+| `toolchains()` | `studio:toolchains` | Probes `python`/`py`, `g++`/`clang++`, `dotnet`, `go`, `rustc`, `javac`+`java`, `psql`, `gcc`. |
+
+`app.setName("DimensionalCoder")` keeps the window and user-data folder named consistently.
+
+### 6. API docs (`src/docs/api.ts`)
+
+Per-language reference entries (core syntax plus one entry per built-in, with native signatures and
+snippets) rendered by `DocsPanel`. It shares the built-in catalog with the generators, so a new
+built-in shows up in the Documentation panel automatically.
+
+## Data flow at a glance
+
+```
+        ┌───────────── import ─────────────┐
+source ─┤                                   ├─→ Stmt/Expr ─→ nodes + edges
+        └────────── CPython / tokens ───────┘
+
+nodes + edges ─┬─ validateGraph → diagnostics (Problems panel)
+               ├─ generateCode(target) → code + warnings (Code panel, Run)
+               └─ serializeGraph → .json (Save, then Open)
+```
+
+## Design rules
+
+1. **Never silently drop source.** If a construct has no node, the importer keeps it as a Raw Code
+   node; if a target cannot emit a node, the generator warns instead of writing something wrong.
+2. **One catalog.** Nodes, built-ins, palette entries, docs and API names all come from
+   `registry.ts` / `builtins.ts`. Adding a node there adds it everywhere.
+3. **Type honesty.** Pin types (`any`, `number`, `string`, `boolean`, `list`, `object`) drive static
+   type inference, which in turn drives Java generics, Go slices, Rust `Vec<i64>`, C++ print helpers
+   and SQL casts.
+4. **Targets are explicit.** A node declares the languages it supports; the palette hides the rest and
+   validation reports a mismatch instead of generating broken code.

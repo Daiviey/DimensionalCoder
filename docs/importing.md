@@ -1,0 +1,167 @@
+# Importing source code
+
+DimensionalCoder can rebuild a graph from real source. This document explains which parsers run, how
+each construct maps, and exactly what still arrives as a Raw Code node.
+
+## Entry points
+
+- **Open** in the toolbar (accepts `.json` graphs and source files), or the file picker on the empty
+  canvas in the browser build.
+- `detectLanguage(name, text)` picks the language from the extension first, then from content
+  (`def `, `fn `, `public class`, `package main`, `#include`, `using System`, …).
+- `.sql` and `.s` are refused: they are generated output, not importable input.
+
+After a successful import you get a report: the parser used, statement/node/link counts, and a
+warning for every construct that was not fully modelled. The same warnings appear in the Problems
+panel later, because they are attached to the nodes.
+
+## Parsers
+
+### Python — CPython itself
+
+`window.studio.pythonAst(source)` runs `scripts/ast_parser.py` with a real CPython 3. The script
+returns `ast.parse` output as JSON plus the comments collected with `tokenize` (which `ast` discards),
+renames the handler's `type` field to `exc_type` so it cannot collide with the node's own type tag, and
+drops only position-irrelevant fields.
+
+Because the tree is CPython's, the importer sees the real grammar: `elif` chains, comprehensions,
+decorators, `match`, walrus, f-strings — not a line-based approximation. `src/import/pythonAst.ts`
+then converts that tree into the studio's statement/expression model.
+
+If Python is not installed (or not reachable through the desktop bridge), the app falls back to the
+built-in indentation parser in `src/import/parse.ts`. It handles the common shapes but is
+line-oriented, so the report says which engine ran.
+
+### C-family — tokenizer + statement parser
+
+`parseCLike` in `src/import/parse.ts` tokenizes (comments, strings, numbers, two-character operators),
+parse expressions with precedence, and splits statements with per-language rules:
+
+- **C/C++/C#/Java**: `;` ends a statement; `{ … }` blocks are structured.
+- **Go/Rust**: a line break ends a statement when the next token starts a new one (`startsNewLine`).
+
+It understands declarations (`int x = 1`, `x := 1`, `let mut x`), assignments and compound
+assignments, `if`/`else if`/`else`, `for` (counted, range/`in`, foreach), `do … while`, `while`,
+`switch`, `try`/`catch`/`finally`, `throw`/`panic!`, `return`, `break`, `continue`, print calls
+(`cout`, `printf`-style `System.out`, `Console.*`, `fmt.*`, `println!`), function definitions and
+one-line index and field writes (`scores["a"] = 1`, `obj.size = 2`).
+
+What comes back unchanged:
+
+- A for-each keeps its whole loop clause (`for (auto&& item : xs)`, `for k, v := range m`,
+  `for x in list`), so the source's declared types and its iteration survive. Nothing is rebuilt as an
+  index loop.
+- A type declaration is lifted into individual functions only when it is a plain holder for methods.
+  If it carries a field, a property, a constructor or a nested type, the whole declaration is kept as
+  one source node, because no pin can hold that data and dropping it would change the program.
+- A call keeps its path and its macro marker: `String::from(…)`, `Math.Max(…)`, `format!(…)`,
+  `println!(…)` are written back as they were.
+- A method declared with a receiver (`func (inv *Inventory) Add(…)`) stays as source: turning it into
+  a free function would change what it acts on.
+- Runtime helpers the generator writes (`studio*`, `Studio*` functions and types) are recognised and
+  skipped, because the generator writes them again wherever a node needs them.
+- A Java or C# file that already declares its own type is written as it stands, not wrapped in
+  another class; the runtime helpers that would have lived inside that wrapper get a small
+  `StudioRuntime` class of their own.
+
+## Construct → node mapping (Python)
+
+| Source | Graph |
+|---|---|
+| `x = 1` | Declare Variable |
+| `x = 1` (existing name) | Assign Variable — a name is declared the first time and assigned afterwards |
+| `x += 1` (any target, or `-=` `*=` `//=` …) | Augment Assign: the operator is kept, because `xs += [v]` extends a list in place while `xs = xs + [v]` does not. Other languages write it as `x = x + 1` |
+| `a, b = f()` | Declare a temporary from `f()`, then one Get Item per name |
+| `items[key] = value` | Set Item |
+| `obj.field = value`, `a.b.c = value` | Set Property (Property nodes nest for the deeper fields) |
+| `d[k] += 1`, `obj.field += 1` | Get Item / Property read, combine, then Set Item / Set Property |
+| `x.append(v)`, `xs.sort()`, `xs.reverse()` | `xs = list.…(xs, …)` |
+| `if / elif / else` | If, with `elif` nested in the else pin |
+| `while cond:` | While |
+| `for x in items` | For Each, header kept verbatim (`x in items`) |
+| `for k, v in d.items()` | For Each, header verbatim — no temp value and no indexing |
+| `for i, v in enumerate(items)` | For Each, header verbatim |
+| `for i in range(…)` | For Each, header verbatim; Python writes it back as the same `range(…)` loop |
+| `[1, 2]`, `["red", "green"]` | List node; the items are kept exactly as written, so quoted text stays text and the typed targets declare a text list |
+| comprehensions | Raw Code node: lowering `[f(x) for x in xs]` would turn a generator into a list and rewrite text that already works |
+| `with open(p) as f:` | With, keeping the header verbatim; the body runs inside it, so the close happens where the source closed |
+| `with a as x, b as y:` | With, header verbatim (Python only: other targets have no context managers) |
+| `for … else:` | Raw Code node: a For Each node has no else branch |
+| `def f(a, b=1, *rest, **opts)` | Function; the parameter list between the parentheses is kept verbatim in Signature, so defaults, `*args`, `**kwargs` and annotations round-trip |
+| `global x`, `nonlocal x` | Raw Code node: the statement binds a name for the whole function, which no pin can express |
+| `return v` | Return |
+| `print(v)` | Print |
+| `print(a, b, …)` | Call node named `print`, so numbers and objects print exactly as Python prints them; `sep=`/`end=`/`file=` stay source |
+| `a // b`, `a \| b`, `a & b`, `a ^ b`, `a << b`, `a >> b` | Floor Divide, Bitwise Or/And/Xor, Shift Left/Right |
+| `m @ v` | Matrix Multiply — Python only, since the other targets have no matrix type |
+| `max(items)` (one value) | Call node: Python's iterable `max`, not the two-value Maximum |
+| `raise E(v)` | Raise (bare `raise` keeps no value) |
+| `raise E(v) from cause` | Raise with its optional Cause pin wired; Python writes `raise … from …` back, other targets throw the value and warn |
+| `try / except / finally` | Try with Body, Catch and Finally pins |
+| `except (A, B) as e` | Try with `catchType = (A, B)` |
+| bare call (`parser.parse_args()`) | Expression statement |
+| `f(x)` where `f` is a studio operation | That operation's node, when the argument count matches |
+| any other `obj.method(args)` | Method Call (receiver + up to three arguments + Extra) |
+| any other `f(args)` | Call Function (two pins + Extra args) |
+| `obj.field` | Property |
+| `a if c else b` | Choose |
+| `f"…{x}…"` | String concatenation with To Text |
+| `import x`, `from x import y` | Import node (header) |
+| `"docstring"` | Note |
+| `pass` | Nothing (no runtime effect) |
+
+## What stays as a Raw Code node
+
+A Raw Code node keeps the original text and is emitted verbatim, so the regenerated program still
+behaves like the file. These are the cases that still land there:
+
+| Construct | Why |
+|---|---|
+| `class`, `assert`, `del`, `match`, `async def` | No node models them. |
+| `try` with **two or more** `except` blocks, or `try … else` | A Try node carries one handler, and has no "runs only if nothing raised" branch. |
+| `yield`, `await`, lambdas, walrus `:=` | Expression forms the canvas has no value for. |
+| A call through a subscript: `TABLE["name"](x)` | Method Call has a named receiver; there is no "call this value" node. |
+| A slice with a step: `xs[0::2]` | Slice nodes carry a start and an end, not a step. Dropping the step would silently change the values, so the line stays source. |
+| Chained calls on unmodelled values | If any part of an expression is raw, the statement is kept whole rather than half-wired. |
+
+Warnings that do **not** produce a raw node, but are worth reading:
+
+- `raise … from …` keeps its cause on the Raise node's optional Cause pin, so Python writes the chaining back and the `__cause__` a traceback shows survives. C#, C++, Go, Rust, Java and SQL have no equivalent, so they throw the value alone and say so in the report.
+- `with` in a target other than Python, and `for` loops that are lowered to an index loop: the
+  regenerated code says so instead of pretending the shape is the same.
+- `while … else` — the else branch is dropped (no such pin).
+- A `%`-format or f-string format specifier — the value is written without it.
+- `range(…)` with four arguments, or a computed step.
+- More than six function parameters, or more than eight object fields.
+- `print(a, b, …)` — values joined with a space.
+
+## Working with the result
+
+1. Read the import report: every warning names the exact line and reason.
+2. Find the Raw Code node, press its text box and fix or annotate it.
+3. If you now know what it should be, select the node and use **Convert node** to change its type
+   (for example Raw Code → Expression, or Raw Code → Method Call).
+4. Regenerate and compare output with the original program. The importer's contract is "the program
+   still does what it did", not "every line has a node".
+
+## Known limits worth knowing before you import
+
+- Statement splitting for Go/Rust relies on line starts, so a statement broken across lines with a
+  trailing operator can be misread. Keep such files formatted (gofmt/rustfmt) before importing.
+- Go and Rust idiom coverage is the thinnest of the six targets. Measured on hand-written inventory
+  programs: Java and C# round-trip exactly, C# loses the odd space, C++ and Go keep ~86–95% of the
+  token stream, Rust ~60%. Constructs that still fall back to source are Go's `if x := f(); cond`,
+  composite literals `T{…}`, address-of `&T{…}`, and Rust's struct literals `T { field: value }`,
+  `&`/`*` expressions and `where` clauses. Those stay as source lines — check the report, then compile
+  the regenerated file before trusting it.
+- C++ templates in declarations (`std::map<std::string, int> m;`) are not modelled and are kept as
+  source; the writes into `m` still become Set Item nodes.
+- Importing is a snapshot, not a sync: editing the graph never edits your file, and editing the file
+  requires opening it again.
+- Redundant brackets are dropped: `not (a > b)` comes back as `not a > b`, which Python reads the same
+  way. Brackets that change the meaning are always kept, so `(a ** b) ** c` and `2 ** 3 ** 2` stay
+  different programs.
+- Adjacent string literals (`"one" "two"`) are one string after parsing, so they come back as one
+  literal. The value is the same; only the line break is gone.
+- Blank lines and comments in front of a statement are kept, so an imported file keeps its shape.
+- A tab-indented file comes back with four spaces per level, which is what the canvas shows.
