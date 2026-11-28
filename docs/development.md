@@ -4,12 +4,13 @@
 
 ```bash
 npm install          # or npm ci for the locked tree
-npm run dev          # Vite + Electron; the window reloads on save
+npm run dev          # renderer in a browser at http://localhost:5180
+npm start            # build, then the Electron window
 ```
 
-`npm run dev` starts Vite on its default port and opens the Electron window pointed at it. The
-renderer alone (without the desktop bridge) also runs in a browser, minus the file dialogs and the
-Run button.
+`npm run dev` starts Vite for the renderer; open the printed URL. The desktop window always loads the
+built `dist/`, so use `npm start` (or `npm run build && npm run electron`) for the shell, and rebuild
+after a renderer change. A browser tab has the whole canvas but no file dialogs and no Run button.
 
 ## Everyday checks
 

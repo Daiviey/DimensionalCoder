@@ -7,7 +7,7 @@ same graph — and can run it for you.
 It is a two-way tool:
 
 - **Graph → code.** One canvas, ten outputs: Python, C++17, C# (.NET), Go, Rust, Java (JDK 8+),
-  Lua 5.4, Perl 5, PostgreSQL PL/pgSQL and Linux x86-64 assembly.
+  Lua 5.3+, Perl 5, PostgreSQL PL/pgSQL and Linux x86-64 assembly.
 - **Code → graph.** Open a real Python, C++, C#, Go, Rust or Java file and DimensionalCoder rebuilds
   it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
   unpacking and library calls included. Anything the canvas cannot model is kept in an editable
@@ -27,6 +27,7 @@ It is a two-way tool:
 - [Saving and loading](#saving-and-loading)
 - [Project layout](#project-layout)
 - [Documentation](#documentation)
+- [Scripts](#scripts)
 - [Troubleshooting](#troubleshooting)
 - [Licence](#licence)
 
@@ -59,7 +60,7 @@ Optional, only for the languages you want to **Run** (DimensionalCoder detects t
 | Toolchain | Commands looked for | Notes |
 |---|---|---|
 | Python 3 | `python`, `py` | The Microsoft Store *alias* is ignored; a real install is required. |
-| C++ | `g++` or `clang++` | MinGW-w64 or LLVM. |
+| C++ | `g++` or `clang++` | MinGW-w64 or LLVM. On Windows the folder holding `g++.exe` (for example `C:\msys64\mingw64\bin`) must be on `PATH`. |
 | C# | `dotnet` | Any modern .NET SDK. |
 | Go | `go` | Any recent Go. |
 | Rust | `rustc` | `rustup` install works. |
@@ -78,7 +79,8 @@ The code panel's **Run** button explains exactly what is missing when a toolchai
 ```bash
 # from this folder
 npm install          # or: npm ci   (installs exactly the locked versions)
-npm run dev          # Vite dev server + Electron window
+npm run dev          # renderer dev server at http://localhost:5180
+npm start            # build, then open the desktop window (Electron)
 ```
 
 Build a distributable/portable app:
@@ -87,8 +89,6 @@ Build a distributable/portable app:
 npm run build        # typecheck + production bundle into dist/
 npm run build:exe    # portable Windows executable in release/DimensionalCoder.exe
 ```
-
-`npm start` builds and then launches Electron.
 
 ---
 
@@ -107,9 +107,9 @@ npm run build:exe    # portable Windows executable in release/DimensionalCoder.e
 **Palette (left).** Every node the current target can express, grouped by domain, with a search box.
 Click a node to drop it in the middle of the canvas, or drag it to a spot.
 
-**Toolbar.** Target language, node/link counts, Undo/Redo, Problems, **Organize**, Group/Ungroup,
-Delete, API Docs, Save, Open, **Sample** (a menu of presets), Clear, **Python** (the side panel) and
-**Generate Code**.
+**Toolbar.** Target language, node/link counts, Undo/Redo, Problems, **Organize**, **Simulate**,
+Group/Ungroup, Delete, API Docs, Save, Open, **Sample** (a menu of presets), Clear, **Python** (the
+side panel) and **Generate Code**.
 
 **Sample presets.** The Sample menu replaces the canvas with a working graph. Every preset is wired the
 way the generators expect, compiles and runs in the targets it fits, prints output you can compare with
@@ -117,9 +117,9 @@ another target, and is a single undo step. The menu scrolls; between them the pr
 
 - **Basics** — Variable and arithmetic, Hello world, Even or odd, Grade a score, In range?, Clean up text.
 - **Control flow** — If / else on a value, Counted loop, Sum 1 to 5, Countdown, Stop a loop early,
-  Skip an iteration, Nested loops.
+  Skip an iteration, Nested loops, Try / catch.
 - **Data and text** — List and its length, Average of a list, Sort and reverse a list, Text list and its
-  length, Build text in a loop, Walk a list, Try / catch.
+  length, Build text in a loop, Walk a list.
 - **Functions** — Function with parameters, Function with a loop inside.
 
 **Search bar.** Above the canvas: every word you type must appear in a node's name, one of the values
@@ -129,6 +129,14 @@ changes and the query is not saved with it.
 **Organize.** Stacks the nodes into the columns they already sit in, with padding between them, then
 pushes the columns apart by their widest node — so nothing overlaps and the whole script fits on
 screen. Only positions change, and it is one undo step.
+
+**Simulate.** Pulses each node and the wire that reached it in the order the program runs, a little
+over one step a second. If takes its Then or Else branch from the values on the data wires, While
+tests its condition each time round, For Each runs once per item, and a called function's body is
+stepped into. A Try whose body raises runs its catch; a Try with a Finally but no catch runs the
+cleanup and then ends the run. The canvas pans to keep the active node in view. **■ Stop**, the same
+button, or `Escape` ends the run — it only reads the graph, so nothing is edited and no undo step is
+added.
 
 **Python panel.** The **Python** button opens a panel on the right with the entire graph written out as
 Python, regenerated on every edit. Python is the reference target, so this is the script the graph
@@ -148,7 +156,7 @@ Save file, Export all, and **Run**.
 catalog.
 
 Keyboard: `Ctrl+S` save, `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo, `F` fit the graph,
-`Delete` remove the selection.
+`Delete` remove the selection, `Escape` stop a running **Simulate**.
 
 ---
 
@@ -162,6 +170,8 @@ Keyboard: `Ctrl+S` save, `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo, `F` fit 
 | Go | `main.go` | `go run main.go` | `int`, `string`, `[]int`, `map[string]string`; `try` is a closure with `defer`/`recover`. |
 | Rust | `main.rs` | `rustc main.rs` | `i64`, `String`, `Vec<i64>`, `HashMap<String, String>`; `try` uses `catch_unwind`. |
 | Java | `Main.java` | `javac Main.java && java Main` | `long`, `String`, `ArrayList<Long>`, `Map<String, String>`; maps write with `put`, lists with `set`. |
+| Lua | `main.lua` | `lua main.lua` (Lua 5.3+) | Tables for lists and objects with 1-based list indexes, `pcall` for `try`, `goto` for `continue`, helpers such as `dc_show` and `dc_div`. |
+| Perl | `main.pl` | `perl main.pl` | Scalars, arrays and hashes with sigils taken from the graph's types, `eval`/`die` for `try`/`raise`, `eq`/`ne` for text comparisons, `POSIX` for floor/ceil. |
 | SQL | `main.sql` | `psql -f main.sql` | PL/pgSQL `DO` block; `bigint`, `text`, arrays, `jsonb`; outputs via `RAISE NOTICE`. |
 | Assembly | `main.s` | `gcc -nostdlib main.s -o main` (Linux) | Integer registers and syscalls only — no strings, lists, objects, exceptions or allocator. |
 
@@ -169,8 +179,8 @@ Details, helper functions and per-language limits: [docs/languages.md](docs/lang
 
 A list literal takes its element type from its own items, so `["red", "green"]` becomes `List<string>`,
 `[]string`, `Vec<String>`, `std::vector<std::string>` or `List<String>` and prints as `['red', 'green']` in
-every target that has lists. SQL prints arrays through `RAISE NOTICE` in PL/pgSQL's own format, and
-Assembly has no lists at all.
+every target that has lists — Lua and Perl print them through `dc_show`. SQL prints arrays through
+`RAISE NOTICE` in PL/pgSQL's own format, and Assembly has no lists at all.
 
 ### Running SQL
 
@@ -196,6 +206,7 @@ inherits the variable. Without it the Run button explains what to set instead of
 |---|---|
 | `.py` | CPython `ast` (exact grammar, comments preserved). Falls back to the built-in indentation parser if Python is not installed. |
 | `.cpp` `.cc` `.cxx` `.hpp` `.h` `.cs` `.go` `.rs` `.java` | Built-in token parser with per-language handling for declarations, `try`/`catch`, `throw`/`panic!`, ranges, `do…while`, switch, templates. |
+| `.lua` `.pl` | Not importable — Lua and Perl are output targets only. |
 | `.sql` `.s` | Not importable — they are generated output only. |
 
 After an import a report lists every statement that was mapped and every warning, in plain language.
@@ -251,15 +262,17 @@ DimensionalCoder/
 │   ├── codegen-test.ts     Emits a set of graphs for every target (verification harness)
 │   └── import-test.ts      Imports source files and regenerates code (round-trip harness)
 ├── src/
-│   ├── model/              Types, registry, built-ins, store, presets, arrange, search, node snippets,
-│   │                        save/load, validation
+│   ├── model/              Types, registry, built-ins (with the Lua/Perl emitters), store, presets,
+│   │                        arrange, search, tooltip snippets, simulation, save/load, validation
 │   ├── import/             Tokenizer + CPython importers, AST→graph builder, loop lowering
-│   ├── codegen/            Base generator plus one module per language family
+│   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), lua, perl, sql
+│   │                        and asm modules
 │   ├── components/         Palette, Toolbar, Search bar, Python panel, Code panel, Problems, API docs
 │   ├── docs/api.ts         Language/API reference content shown in the Docs panel
 │   ├── nodes/              React Flow node renderers
 │   └── App.tsx             Canvas, import/save wiring, Convert box
-├── docs/                   Architecture, node reference, languages, importing, development
+├── docs/                   Architecture, node reference, languages, importing, development,
+│                            troubleshooting
 ├── index.html              Renderer entry (title: DimensionalCoder)
 ├── vite.config.ts          Bundler config
 └── package.json            Scripts, dependencies, electron-builder config
@@ -271,13 +284,13 @@ DimensionalCoder/
 
 | Document | What it covers |
 |---|---|
-| [docs/getting-started.md](docs/getting-started.md) | First graph, pin rules, panels, keyboard, a guided example. |
+| [docs/getting-started.md](docs/getting-started.md) | First graph, pin rules, panels, simulation, keyboard, a guided example. |
 | [docs/architecture.md](docs/architecture.md) | Layers, data flow, generator lifecycle, IPC bridge, persistence, where to extend. |
 | [docs/nodes.md](docs/nodes.md) | Complete node reference (generated from the registry) and the built-in library with per-target API names. |
 | [docs/languages.md](docs/languages.md) | Per-target code model, emitted helpers, runtime requirements and limits. |
 | [docs/importing.md](docs/importing.md) | How source becomes a graph, construct mapping, warnings, remaining limits. |
 | [docs/development.md](docs/development.md) | Dev loop, tests, adding nodes/built-ins/targets, packaging. |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Toolchain detection, Run hints, import warnings, SQL setup. |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Toolchain detection, Run hints, simulation, import warnings, SQL setup. |
 
 Regenerate the node reference after changing the catalog:
 
@@ -291,9 +304,11 @@ npm run docs:nodes
 
 | Script | Purpose |
 |---|---|
-| `npm run dev` | Vite dev server + Electron. |
+| `npm run dev` | Renderer dev server (Vite, `http://localhost:5180`) in a browser. |
 | `npm run build` | `tsc --noEmit` then `vite build` into `dist/`. |
 | `npm run typecheck` | TypeScript only. |
+| `npm run preview` | Serve the production bundle from `dist/`. |
+| `npm run electron` | Launch Electron against the last build in `dist/`. |
 | `npm run start` | Build, then launch Electron. |
 | `npm run build:exe` | Build and package `release/DimensionalCoder.exe` (portable, Windows). |
 | `npm run docs:nodes` | Regenerate `docs/nodes.md`. |
@@ -311,6 +326,8 @@ npm run docs:nodes
 | A node is missing from the palette | That node has no emitter for the selected target — switch target or check [docs/nodes.md](docs/nodes.md). |
 | Search rings nothing | Every word must appear in the node's name, a value it holds or its type; try a single word or check the target's spelling. |
 | Organize moved a node you had placed | Columns follow the node's left edge, and a grouped node moves with its group. `Ctrl+Z` restores the previous positions. |
+| **Simulate** does nothing | It needs a Start node; load a sample or add Start and try again. |
+| **Simulate** ends at a Try's cleanup | That Try has a Finally but no Catch, so the raised error travels on after the cleanup. Add a Catch branch to keep the flow going. |
 | The Python panel is empty | It needs a Start node; until one is on the canvas there is nothing to write. |
 | A statement became a Raw Code node | The construct has no node yet; edit the text or use Convert. [docs/importing.md](docs/importing.md) lists every such case. |
 

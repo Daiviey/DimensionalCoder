@@ -109,9 +109,10 @@ Notes:
 
 Token identity after importing each target's own generated program and writing it again (seven
 fixtures, C# 100%, Java 100%, Go 100% (97–100% on hand-written code), C++ 99.3–100%, Rust
-98.7–100%). Lua and Perl are generation targets only: they have no importer. Python, measured on six hand-written app scripts by comparing `tokenize` streams with
-`difflib`, keeps 96–100%; the smallest of them comes back byte for byte. Java, C# and Go reproduce a hand-written
-inventory program token for token; C++ and Go keep 86–95% of one, Rust about 60%.
+98.7–100%). Lua and Perl are generation targets only: they have no importer. Python, measured on six
+hand-written app scripts by comparing `tokenize` streams with `difflib`, keeps 96–100%; the smallest
+of them comes back byte for byte. Java, C# and Go reproduce a hand-written inventory program token for
+token; C++ and Go keep 86–95% of one, Rust about 60%.
 
 Re-imported for-each loops keep their header, type declarations that carry data are kept whole, and
 runtime helpers (`studio*`) are skipped so the generator does not write them twice.

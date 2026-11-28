@@ -7,7 +7,8 @@ together.
 
 ```bash
 npm install
-npm run dev
+npm start            # build, then the Electron window
+npm run dev          # or: renderer only, in a browser at http://localhost:5180
 ```
 
 The Electron window opens with an empty canvas. The panel on the left is the **palette**: every node
