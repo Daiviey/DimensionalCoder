@@ -77,7 +77,7 @@ async function main() {
       console.log(`\n=== ${file}: no language detected, skipped`);
       continue;
     }
-    if (language === "asm" || language === "sql") continue;
+    if (language === "asm") continue;
 
     const imported = await graphFromSource(text, language);
     console.log(

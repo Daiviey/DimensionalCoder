@@ -551,7 +551,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     isStatement: true,
     defaults: { name: "" },
     fields: [{ id: "name", label: "Field" }],
-    languages: STRUCTURED_LANGUAGES.filter((target) => target !== "sql"),
+    languages: STRUCTURED_LANGUAGES,
   },
   {
     id: "list.set",
@@ -567,7 +567,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     outputs: [],
     isStatement: true,
     defaults: {},
-    languages: STRUCTURED_LANGUAGES.filter((target) => target !== "sql"),
+    languages: STRUCTURED_LANGUAGES,
   },
 
   // ---- Math ----

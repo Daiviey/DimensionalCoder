@@ -9,7 +9,8 @@ each construct maps, and exactly what still arrives as a Raw Code node.
   canvas in the browser build.
 - `detectLanguage(name, text)` picks the language from the extension first, then from content
   (`def `, `fn `, `public class`, `package main`, `#include`, `using System`, …).
-- `.sql` and `.s` are refused: they are generated output, not importable input.
+- `.s` is refused: assembly is generated output, not importable input. `.sql` is
+  imported by the PL/pgSQL parser described below.
 
 After a successful import you get a report: the parser used, statement/node/link counts, and a
 warning for every construct that was not fully modelled. The same warnings appear in the Problems
@@ -63,6 +64,33 @@ What comes back unchanged:
 - A Java or C# file that already declares its own type is written as it stands, not wrapped in
   another class; the runtime helpers that would have lived inside that wrapper get a small
   `StudioRuntime` class of their own.
+
+### SQL — PostgreSQL PL/pgSQL
+
+`parseSql` in `src/import/sql.ts` reads both the shape the SQL target writes and
+PL/pgSQL written by hand:
+
+- `DO $$ DECLARE … BEGIN … END $$;` becomes the main flow. Its `DECLARE` section
+  becomes Declare nodes, and the SQL type written there (`bigint`, `text`,
+  `text[]`, `jsonb`) is kept on the node so the declaration is regenerated
+  unchanged.
+- `CREATE OR REPLACE FUNCTION name(params) RETURNS type AS $$ … $$` becomes a
+  Function node. The parameter list and the `RETURNS` type are kept in Signature
+  and on the node, so the regenerated header keeps `a text, b bigint` and its
+  real return type.
+- `IF`/`ELSIF`/`ELSE`, `WHILE`, `FOREACH … IN ARRAY`, integer `FOR i IN a..b`,
+  `EXIT`, `CONTINUE`, `RETURN`, `RAISE NOTICE` (Print), `RAISE EXCEPTION`
+  (Raise), `PERFORM` (Expression), `BEGIN … EXCEPTION WHEN OTHERS` (Try) and
+  `x := …`, `arr[i] = …`, `rec.field := …` become their graph nodes. Array
+  indices are shifted back to zero-based; the generator adds the one again.
+- `SELECT`, `INSERT`, `UPDATE`, `DELETE`, DDL and every other statement with no
+  node stay Raw Code nodes with a warning. At the top level they are written at
+  file scope, before the `DO` block, so a plain SQL script still round-trips;
+  inside a block they keep their place and can use the block's variables.
+
+SQL values are still the canvas' five types. A type is preserved where SQL can
+say it (`DECLARE`, parameters, `RETURNS`); elsewhere it is inferred from the
+value, exactly as it is for the other targets.
 
 ## Construct → node mapping (Python)
 
@@ -148,7 +176,7 @@ Warnings that do **not** produce a raw node, but are worth reading:
 
 - Statement splitting for Go/Rust relies on line starts, so a statement broken across lines with a
   trailing operator can be misread. Keep such files formatted (gofmt/rustfmt) before importing.
-- Go and Rust idiom coverage is the thinnest of the six targets. Measured on hand-written inventory
+- Go and Rust idiom coverage is the thinnest of the importable targets. Measured on hand-written inventory
   programs: Java and C# round-trip exactly, C# loses the odd space, C++ and Go keep ~86–95% of the
   token stream, Rust ~60%. Constructs that still fall back to source are Go's `if x := f(); cond`,
   composite literals `T{…}`, address-of `&T{…}`, and Rust's struct literals `T { field: value }`,
@@ -156,6 +184,9 @@ Warnings that do **not** produce a raw node, but are worth reading:
   the regenerated file before trusting it.
 - C++ templates in declarations (`std::map<std::string, int> m;`) are not modelled and are kept as
   source; the writes into `m` still become Set Item nodes.
+- SQL statements with no node stay as source and are written at file scope. A
+  statement that depends on a variable declared inside the `DO` block is kept
+  where it was written instead, and the report says so.
 - Importing is a snapshot, not a sync: editing the graph never edits your file, and editing the file
   requires opening it again.
 - Redundant brackets are dropped: `not (a > b)` comes back as `not a > b`, which Python reads the same

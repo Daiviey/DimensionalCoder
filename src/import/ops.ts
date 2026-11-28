@@ -111,6 +111,7 @@ const STUDIO_CALLS: Record<string, string> = {
   listslicefrom: "list.sliceFrom",
   listsliceto: "list.sliceTo",
   // Names the Python importer emits for constructs that used to stay as text.
+  strconcat: "str.concat",
   logicternary: "logic.ternary",
   methodcall: "method.call",
   valueproperty: "value.property",

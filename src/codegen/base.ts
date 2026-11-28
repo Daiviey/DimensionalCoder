@@ -739,7 +739,7 @@ export abstract class BaseGenerator implements CodeGenerator {
           continue;
         case "raw": {
           const text = String(node.data.text ?? "");
-          if (depth === 0 && this.fileScopeRaw(text)) {
+          if (depth === 0 && this.fileScopeRaw(text, node.id)) {
             // Go and Rust declare types and methods at file scope; a function
             // body cannot hold them, so the line is written beside the others.
             this.fileScope.push(this.stmtRaw(text));
@@ -1292,7 +1292,7 @@ export abstract class BaseGenerator implements CodeGenerator {
    * Whether a kept-as-source statement belongs beside the definitions rather than
    * inside the main flow: type declarations, impl blocks and Go receiver methods.
    */
-  protected fileScopeRaw(text: string): boolean {
+  protected fileScopeRaw(text: string, _nodeId?: string): boolean {
     return /^\s*(?:type\s+\w+\s+struct|struct\s+\w+|class\s+\w+|interface\s+\w+|enum\s+\w+|record\s+\w+|impl\b|trait\b|func\s*\()/.test(
       text,
     );

@@ -133,6 +133,10 @@ export interface GraphNodeData extends Record<string, unknown> {
   text?: string;
   /** builtin spec id for standard-library nodes, e.g. "str.upper" */
   builtin?: string;
+  /** SQL type kept from an imported DECLARE section, e.g. "text[]". */
+  declType?: string;
+  /** SQL return type kept from an imported function header, e.g. "bigint". */
+  returnType?: string;
 }
 
 export type BlueprintNode = Node<GraphNodeData, string>;

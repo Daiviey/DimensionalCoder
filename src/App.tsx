@@ -327,11 +327,9 @@ function Studio() {
         showNotice(`Opened ${name} — ${doc.nodes.length} nodes.`);
       } else {
         const target = detectLanguage(name, text) ?? language;
-        if (target === "asm" || target === "sql") {
+        if (target === "asm") {
           showNotice(
-            target === "asm"
-              ? "Assembly source cannot be rebuilt as a graph — open a Python, C++, C#, Go, Rust or Java file."
-              : "SQL scripts are generated output and cannot be rebuilt as a graph — open a Python, C++, C#, Go, Rust or Java file.",
+            "Assembly source cannot be rebuilt as a graph — open a Python, C++, C#, Go, Rust, Java or SQL file.",
           );
           return;
         }
@@ -373,7 +371,7 @@ function Studio() {
         { name: "Studio graph", extensions: ["json"] },
         {
           name: "Source",
-          extensions: ["py", "cpp", "cc", "cxx", "hpp", "h", "cs", "go", "rs", "java"],
+          extensions: ["py", "cpp", "cc", "cxx", "hpp", "h", "cs", "go", "rs", "java", "sql"],
         },
         { name: "All files", extensions: ["*"] },
       ],

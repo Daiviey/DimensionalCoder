@@ -147,7 +147,7 @@ export function Toolbar({
         <button
           className="tb-btn"
           onClick={onLoad}
-          title="Open a saved graph (.json) or import a Python, C++, C#, Go, Rust or Java file as a graph"
+          title="Open a saved graph (.json) or import a Python, C++, C#, Go, Rust, Java or SQL file as a graph"
         >
           Open
         </button>

@@ -5,6 +5,7 @@ import {
   type BlockKind,
   type FunctionParam,
 } from "./base";
+import { getDefinition } from "../model/registry";
 import type { BlueprintEdge, BlueprintNode, LanguageId, PortType } from "../model/types";
 
 /**
@@ -40,6 +41,25 @@ const quote = (raw: string) => `'${raw.replace(/'/g, "''")}'`;
 const indent = (lines: string[], unit = "    ") =>
   lines.map((line) => (line.length ? unit + line : line));
 
+/** Split on top-level commas, keeping a function signature's types together. */
+const splitSqlTop = (text: string): string[] => {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of text) {
+    if (ch === "(" || ch === "[") depth += 1;
+    else if (ch === ")" || ch === "]") depth -= 1;
+    if (ch === "," && depth === 0) {
+      parts.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+};
+
 export class SqlGenerator extends BaseGenerator {
   id: LanguageId = "sql";
   label = "SQL (PostgreSQL)";
@@ -47,6 +67,43 @@ export class SqlGenerator extends BaseGenerator {
 
   /** Variables whose list literal spelled out text, so they are a text[]. */
   private textLists = new Set<string>();
+
+  /** SQL types kept from an imported DECLARE section, by variable name. */
+  private declSqlTypes = new Map<string, string>();
+
+  /** Nested EXCEPTION handlers, where a bare RAISE re-throws. */
+  private handlerDepth = 0;
+
+  /** SQL types the canvas' five value types do not distinguish. */
+  private typeFromDecl(text: string): PortType | null {
+    const type = text.trim().toLowerCase();
+    if (!type) return null;
+    if (type.endsWith("[]")) return "list";
+    if (/^(text|varchar|char|character|uuid|name)\b/.test(type)) return "string";
+    if (/^(bool|boolean)\b/.test(type)) return "boolean";
+    if (/^(jsonb?|record)\b/.test(type)) return "object";
+    if (/^(bigint|int|integer|numeric|decimal|real|float|double|smallint|serial)\b/.test(type)) {
+      return "number";
+    }
+    return null;
+  }
+
+  /** A variable declared with an SQL type reports that type to callers. */
+  protected staticType(nodeId: string | undefined, seen: Set<string> = new Set()): PortType {
+    const node = nodeId ? this.nodeMap.get(nodeId) : undefined;
+    if (node && getDefinition(String(node.data.definitionId ?? ""))?.kind === "variable") {
+      const name = String(node.data.varName ?? "");
+      const declared = this.nodes.find(
+        (n) =>
+          getDefinition(String(n.data.definitionId ?? ""))?.kind === "declare" &&
+          String(n.data.varName ?? "") === name &&
+          String(n.data.declType ?? "").trim(),
+      );
+      const type = this.typeFromDecl(String(declared?.data.declType ?? ""));
+      if (type) return type;
+    }
+    return super.staticType(nodeId, seen);
+  }
 
   /** Type of a value expression, resolved before the block is emitted. */
   private typeOf(nodeId: string | undefined, seen: Set<string> = new Set()): PortType {
@@ -77,14 +134,22 @@ export class SqlGenerator extends BaseGenerator {
       if (def.kind === "declare") {
         const name = String(node.data.varName ?? "x");
         if (!found.has(name)) found.set(name, this.typeOf(this.sourceOf(id, "value")));
+        // An imported DECLARE section already knows the SQL type, which the
+        // graph's five value types cannot always express (text vs bigint).
+        const declared = String(node.data.declType ?? "").trim();
+        if (declared) this.declSqlTypes.set(name, declared);
         if (this.listElementOf(this.sourceOf(id, "value")) === "string") {
           this.textLists.add(name);
         }
       }
       for (const edge of this.edges) {
-        if (edge.source === id && (edge.sourceHandle ?? "").startsWith("exec")) {
-          queue.push(edge.target);
-        }
+        if (edge.source !== id) continue;
+        const handle = edge.sourceHandle ?? "";
+        if (!handle.startsWith("exec")) continue;
+        // A function body is its own block: the main flow continues on the
+        // function's spine, and the body's declarations belong to the body.
+        if (def.kind === "func" && handle === "execOutBody") continue;
+        queue.push(edge.target);
       }
     }
     return found;
@@ -97,7 +162,8 @@ export class SqlGenerator extends BaseGenerator {
       ...[...decls].map(
         ([name, type]) =>
           `    ${this.identifier(name)} ${
-            this.textLists.has(name) ? "text[]" : sqlType(type)
+            this.declSqlTypes.get(name) ??
+            (this.textLists.has(name) ? "text[]" : sqlType(type))
           };`,
       ),
     ];
@@ -170,11 +236,74 @@ export class SqlGenerator extends BaseGenerator {
   /* ---------------- statements ---------------- */
 
   protected stmtDeclare(name: string, value: string, _type: PortType): string {
+    // A PL/pgSQL variable starts as NULL, so `x := NULL;` adds nothing to a
+    // DECLARE section. An imported `DECLARE x bigint;` therefore round-trips.
+    if (value === "NULL") return "";
     return `${this.identifier(name)} := ${value};`;
   }
 
   protected stmtAssign(name: string, value: string): string {
     return `${this.identifier(name)} := ${value};`;
+  }
+
+  /** PL/pgSQL arrays count from 1; the canvas counts from 0. */
+  protected stmtSetItem(
+    container: string,
+    index: string,
+    value: string,
+    type: PortType,
+  ): string {
+    if (type === "object") {
+      this.warn(
+        "Set Item has no PL/pgSQL form for a record; the statement was skipped. Use Set Property for jsonb fields.",
+      );
+      return "";
+    }
+    return `${container}[(${index}) + 1] = ${value};`;
+  }
+
+  /** A jsonb record is updated by rebuilding it with jsonb_set. */
+  protected stmtSetProp(object: string, name: string, value: string): string {
+    const target = object.trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(target)) {
+      this.warn(
+        "Set Property can only update a jsonb variable by name; a computed object was left unchanged.",
+      );
+      return "";
+    }
+    const key = name.replace(/'/g, "''");
+    return `${target} := jsonb_set(${target}, '{${key}}', to_jsonb(${value}));`;
+  }
+
+  /**
+   * `FOREACH … IN ARRAY` walks a list; an imported `range(…)` header becomes
+   * PL/pgSQL's own integer FOR loop, which is the same count.
+   */
+  protected forEachSpec(header: string, target: string, iterable: string): string | null {
+    const text = header.trim();
+    const range = /^([A-Za-z_][A-Za-z0-9_]*)\s+in\s+range\((.*)\)$/i.exec(text);
+    if (range) {
+      const parts = splitSqlTop(range[2]);
+      const name = this.identifier(range[1]);
+      if (parts.length === 1) return `FOR ${name} IN 0..((${parts[0]}) - 1) LOOP`;
+      if (parts.length === 2) {
+        return `FOR ${name} IN (${parts[0]})..((${parts[1]}) - 1) LOOP`;
+      }
+      if (parts.length === 3 && parts[2].trim() === "1") {
+        return `FOR ${name} IN (${parts[0]})..((${parts[1]}) - 1) LOOP`;
+      }
+      return null;
+    }
+
+    let name = target.trim();
+    let source = iterable.trim();
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+)$/i.exec(text);
+    if (match) {
+      name = match[1];
+      source = match[2];
+    }
+    if (!name || !source) return null;
+    return `FOREACH ${this.identifier(name)} IN ARRAY ${source} LOOP`;
   }
 
   protected stmtPrint(value: string, _type: PortType): string {
@@ -217,8 +346,16 @@ export class SqlGenerator extends BaseGenerator {
     if (cause) {
       this.warn("PL/pgSQL has no `raise … from …`; the Cause value was dropped.");
     }
-    // A bare raise re-throws the error being handled.
-    return value ? `RAISE EXCEPTION '%', (${value})::text;` : "RAISE;";
+    if (!value) {
+      // A bare raise re-throws the error being handled. Outside a handler there
+      // is nothing to re-throw, and PL/pgSQL rejects it.
+      if (this.handlerDepth > 0) return "RAISE;";
+      this.warn(
+        "A bare Raise outside an exception handler has nothing to re-throw; it raises a plain error instead.",
+      );
+      return "RAISE EXCEPTION 'error';";
+    }
+    return `RAISE EXCEPTION '%', (${value})::text;`;
   }
 
   protected tryHeader(): string | null {
@@ -229,6 +366,7 @@ export class SqlGenerator extends BaseGenerator {
     // PL/pgSQL exposes the message through SQLERRM; the handler is a nested
     // block so the error variable can be declared before the handler's body.
     const bound = this.identifier(name || "error");
+    this.handlerDepth += 1;
     return [
       "EXCEPTION WHEN OTHERS THEN",
       `${this.indentUnit}DECLARE ${bound} text := SQLERRM;`,
@@ -237,6 +375,7 @@ export class SqlGenerator extends BaseGenerator {
   }
 
   protected catchFooter(): string {
+    this.handlerDepth = Math.max(0, this.handlerDepth - 1);
     return "END;";
   }
 
@@ -252,6 +391,21 @@ export class SqlGenerator extends BaseGenerator {
     return `WHILE ${cond} LOOP`;
   }
 
+  /** True when a Signature field already carries SQL parameter types. */
+  private sqlSignature(text: string): boolean {
+    const parts = splitSqlTop(text);
+    if (!parts.length) return false;
+    return parts.every((part) => {
+      const match = /^[A-Za-z_]\w*\s+(.+)$/.exec(part);
+      return (
+        !!match &&
+        /^(bigint|smallint|integer|int|text|varchar|char|boolean|jsonb|numeric|decimal|real|double precision|bigint\[\]|text\[\])$/i.test(
+          match[1].trim(),
+        )
+      );
+    });
+  }
+
   protected funcHeader(
     name: string,
     ret: PortType | "void",
@@ -262,13 +416,24 @@ export class SqlGenerator extends BaseGenerator {
         this.def(n.id)?.kind === "func" &&
         String(n.data.varName ?? "myFunction") === name,
     );
-    const start = fnNode ? this.execTargets(fnNode.id, "execOut")[0] : undefined;
+    // An imported function keeps its body on execOutBody and its continuation
+    // on execOut; a hand-built one may wire the body straight to execOut.
+    const start = fnNode
+      ? (this.execTargets(fnNode.id, "execOutBody")[0] ?? this.execTargets(fnNode.id, "execOut")[0])
+      : undefined;
     const decls = this.collectDecls(start);
-    const args = params
-      .map((p) => `${this.identifier(p.name)} ${sqlType(p.type)}`)
-      .join(", ");
+    // An imported function carries the SQL types it was written with: `text`
+    // parameters and a `RETURNS` type the canvas' five value types cannot say.
+    const signature = String(fnNode?.data.signature ?? "").trim();
+    const args =
+      signature && this.sqlSignature(signature)
+        ? signature
+        : params.map((p) => `${this.identifier(p.name)} ${sqlType(p.type)}`).join(", ");
+    const declaredReturn = String(fnNode?.data.returnType ?? "").trim();
     return [
-      `CREATE OR REPLACE FUNCTION ${this.identifier(name)}(${args}) RETURNS ${sqlType(ret)} AS $$`,
+      `CREATE OR REPLACE FUNCTION ${this.identifier(name)}(${args}) RETURNS ${
+        declaredReturn || sqlType(ret)
+      } AS $$`,
       ...this.declSection(decls),
       "BEGIN",
     ].join("\n");
@@ -283,10 +448,27 @@ export class SqlGenerator extends BaseGenerator {
   }
 
   protected closeBlockFor(kind: BlockKind): string {
-    if (kind === "while") return "END LOOP;";
+    if (kind === "while" || kind === "foreach") return "END LOOP;";
     if (kind === "func") return "END;\n$$ LANGUAGE plpgsql;";
     if (kind === "try") return "END;";
     return "END IF;";
+  }
+
+  /** Raw SQL statements belong beside the DO block, not inside PL/pgSQL. */
+  protected fileScopeRaw(text: string, nodeId?: string): boolean {
+    const node = nodeId ? this.nodeMap.get(nodeId) : undefined;
+    // A statement imported from inside a block keeps its place: it may use a
+    // variable the DECLARE section declares.
+    if (node?.data.inBlock === true) return false;
+    return /^\s*(?:--|(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|COMMENT|GRANT|REVOKE|COPY|VACUUM|ANALYZE|CALL|SET|BEGIN|COMMIT|ROLLBACK|WITH|DO)\b)/i.test(
+      text,
+    );
+  }
+
+  protected resetTargetState(): void {
+    this.textLists.clear();
+    this.declSqlTypes.clear();
+    this.handlerDepth = 0;
   }
 
   protected wrap(main: string[], funcs: string[]): string {
@@ -297,13 +479,9 @@ export class SqlGenerator extends BaseGenerator {
       "-- Run with psql; printed values appear as NOTICE lines.",
       "",
       ...(funcs.length ? [...funcs, ""] : []),
-      "DO $$",
-      ...this.declSection(decls),
-      "BEGIN",
-      ...indent(main),
-      "END",
-      "$$;",
-      "",
+      ...(main.length
+        ? ["DO $$", ...this.declSection(decls), "BEGIN", ...indent(main), "END", "$$;", ""]
+        : []),
     ].join("\n");
   }
 }

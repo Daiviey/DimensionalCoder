@@ -8,8 +8,8 @@ It is a two-way tool:
 
 - **Graph → code.** One canvas, ten outputs: Python, C++17, C# (.NET), Go, Rust, Java (JDK 8+),
   Lua 5.3+, Perl 5, PostgreSQL PL/pgSQL and Linux x86-64 assembly.
-- **Code → graph.** Open a real Python, C++, C#, Go, Rust or Java file and DimensionalCoder rebuilds
-  it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
+- **Code → graph.** Open a real Python, C++, C#, Go, Rust, Java or PostgreSQL PL/pgSQL file and
+  DimensionalCoder rebuilds it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
   unpacking and library calls included. Anything the canvas cannot model is kept in an editable
   **Raw Code** node, never silently dropped.
 
@@ -206,8 +206,9 @@ inherits the variable. Without it the Run button explains what to set instead of
 |---|---|
 | `.py` | CPython `ast` (exact grammar, comments preserved). Falls back to the built-in indentation parser if Python is not installed. |
 | `.cpp` `.cc` `.cxx` `.hpp` `.h` `.cs` `.go` `.rs` `.java` | Built-in token parser with per-language handling for declarations, `try`/`catch`, `throw`/`panic!`, ranges, `do…while`, switch, templates. |
+| `.sql` | PL/pgSQL parser: `DO` blocks, functions, declarations, control flow and exception handlers. Plain `SELECT`/DDL statements are kept as Raw Code and written before the block. |
 | `.lua` `.pl` | Not importable — Lua and Perl are output targets only. |
-| `.sql` `.s` | Not importable — they are generated output only. |
+| `.s` | Not importable — assembly is generated output only. |
 
 After an import a report lists every statement that was mapped and every warning, in plain language.
 See [docs/importing.md](docs/importing.md) for the construct-by-construct mapping and the known limits.

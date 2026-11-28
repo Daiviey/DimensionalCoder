@@ -329,6 +329,18 @@ class Builder {
       return this.expr(e.args[1], x, y, depth + 1);
     }
 
+    // String concatenation is a core node, not a `fn.` standard-library one.
+    if (mapped === "str.concat") {
+      const defId = "str.concat";
+      const args = e.args.slice(0, 2);
+      const outs = args.map((arg, i) =>
+        this.expr(arg, x - EXPR_DX, y + (i - (args.length - 1) / 2) * 120, depth + 1),
+      );
+      const id = this.add(defId, x, y, { op: "+" });
+      outs.forEach((out, i) => this.attach(out, id, defId, i));
+      return { node: id, handle: this.outHandle(defId) };
+    }
+
     if (mapped === "len") {
       const arg = this.expr(e.args[0] ?? { k: "str", v: "" }, x - EXPR_DX, y, depth + 1);
       const id = this.add("call.len", x, y);
@@ -412,7 +424,10 @@ class Builder {
         // Raw and passthrough both keep source the canvas cannot model, verbatim.
         case "raw":
         case "passthrough": {
-          const id = this.add("flow.raw", x, y, { text: stmt.text });
+          const id = this.add("flow.raw", x, y, {
+            text: stmt.text,
+            ...(stmt.k === "raw" && stmt.inBlock ? { inBlock: true } : {}),
+          });
           this.link(current, id);
           current = [{ node: id, handle: H.execOut }];
           break;
@@ -482,7 +497,10 @@ class Builder {
         case "declare":
         case "assign": {
           const defId = stmt.k === "declare" ? "var.declare" : "var.assign";
-          const id = this.add(defId, x, y, { varName: stmt.name });
+          const id = this.add(defId, x, y, {
+            varName: stmt.name,
+            ...(stmt.k === "declare" && stmt.type ? { declType: stmt.type } : {}),
+          });
           this.link(current, id);
           const value = this.expr(stmt.value, x - EXPR_DX, y);
           this.attach(value, id, defId, 0);
@@ -583,6 +601,7 @@ class Builder {
             varName: stmt.name,
             ...Object.fromEntries(params.slice(0, slots).map((name, i) => [`param${i}`, name])),
             ...(stmt.signature ? { signature: stmt.signature } : {}),
+            ...(stmt.returnType ? { returnType: stmt.returnType } : {}),
           });
           this.link(current, id);
           this.flow(stmt.body, fx, [{ node: id, handle: H.execOutBody }]);

@@ -2,6 +2,7 @@ import type { LanguageId } from "../model/types";
 import { hasContinue, lowerCountedLoop, lowerListLoop } from "./lower";
 import { resolveStudioCall } from "./ops";
 import { parsePythonWithAst } from "./pythonAst";
+import { parseSql } from "./sql";
 
 /* ------------------------------------------------------------------ */
 /* AST                                                                 */
@@ -28,7 +29,7 @@ export type Expr =
   | { k: "raw"; text: string };
 
 type StmtShape =
-  | { k: "declare"; name: string; value: Expr }
+  | { k: "declare"; name: string; value: Expr; /** Type kept from a SQL DECLARE section. */ type?: string }
   | { k: "assign"; name: string; value: Expr }
   /** `x += y`: the target's own compound assignment, so aliasing behaves. */
   | { k: "augment"; name: string; op: string; value: Expr }
@@ -39,7 +40,15 @@ type StmtShape =
   | { k: "print"; value: Expr }
   | { k: "if"; cond: Expr; then: Stmt[]; else: Stmt[] }
   | { k: "while"; cond: Expr; body: Stmt[] }
-  | { k: "func"; name: string; body: Stmt[]; params?: string[]; signature?: string }
+  | {
+      k: "func";
+      name: string;
+      body: Stmt[];
+      params?: string[];
+      signature?: string;
+      /** SQL return type, kept so the imported header round-trips. */
+      returnType?: string;
+    }
   | { k: "with"; header: string; body: Stmt[] }
   /**
    * `for <header>:` — the header is kept exactly as written (`obj in meshes`,
@@ -65,7 +74,8 @@ type StmtShape =
       finallyBody: Stmt[];
     }
   | { k: "import"; text: string }
-  | { k: "raw"; text: string; line: number }
+  /** Verbatim SQL kept inside a block (never hoisted to file scope). */
+  | { k: "raw"; text: string; line: number; inBlock?: boolean }
   | { k: "passthrough"; text: string };
 
 /**
@@ -2443,12 +2453,7 @@ export function parseSource(text: string, language: LanguageId): SourceParse {
     };
   }
   if (language === "sql") {
-    return {
-      statements: [],
-      warnings: [
-        "SQL scripts cannot be turned back into a graph — the PL/pgSQL block is generated output. Open a Python, C++, C#, Go, Rust or Java file instead.",
-      ],
-    };
+    return parseSql(text);
   }
   return parseCLike(text);
 }
@@ -2467,7 +2472,11 @@ export async function parseSourceAsync(
   language: LanguageId,
 ): Promise<SourceParse> {
   if (language !== "python") {
-    return { ...parseSource(text, language), engine: "built-in parser" };
+    const parsed = parseSource(text, language);
+    return {
+      ...parsed,
+      engine: parsed.engine ?? (language === "sql" ? "PL/pgSQL parser" : "built-in parser"),
+    };
   }
 
   const attempt = await parsePythonWithAst(text);

@@ -299,8 +299,16 @@ Notes:
 - Text helpers map to built-ins: `upper`, `lower`, `btrim`, `replace`, `position`, `substr`, …
   Zero-based string indices in the studio are shifted for SQL.
 - `finally` cleanup is emitted as statements after the block (PL/pgSQL has no `FINALLY` keyword).
-- **Set Item is not supported** — a relational script has no "write into this record" statement that
-  matches a graph's in-place update. The node warns and is skipped.
+- **For Each emits `FOREACH item IN ARRAY items LOOP`.** A `range(…)` header becomes PL/pgSQL's
+  integer `FOR i IN a..b LOOP`, so a counted loop keeps its count.
+- **Set Item writes arrays, one-based.** The canvas index is shifted, so `items[0] = 7` becomes
+  `items[(0) + 1] = 7`. A jsonb record has no writable element, so Set Item on one warns instead.
+- **Set Property updates a jsonb variable** with
+  `obj := jsonb_set(obj, '{field}', to_jsonb(value))`. A computed object cannot be updated in place,
+  so that form warns rather than writing an invalid statement.
+- **SQL can be imported.** A `DO` block, its control flow and `CREATE FUNCTION` definitions rebuild a
+  graph; declarations keep their SQL types, and plain `SELECT`/DDL statements are kept as source and
+  written before the block.
 
 ---
 
