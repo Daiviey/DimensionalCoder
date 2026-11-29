@@ -1,4 +1,6 @@
-import type { GraphNodeData } from "./types";
+import { LANGUAGE_TOURS } from "./tours";
+import { LANGUAGE_EXAMPLES } from "./examples";
+import type { GraphNodeData, LanguageId } from "./types";
 
 /** One node of a preset. The id is local: the store gives every node a fresh one. */
 export interface PresetNode {
@@ -25,6 +27,10 @@ export interface Preset {
   id: string;
   label: string;
   hint: string;
+  /** The one target this sample is written for, when it is target-specific. */
+  language?: LanguageId;
+  /** Heading in the Sample menu; samples without one share "Building blocks". */
+  group?: string;
   nodes: PresetNode[];
   wires: PresetWire[];
 }
@@ -859,4 +865,10 @@ export const PRESETS: Preset[] = [
       { from: "doneText", fromHandle: "out-value", to: "printDone", toHandle: "in-value" },
     ],
   },
+  // One long, target-specific tour per language, built in tours.ts so the
+  // library wall always matches the catalog in libraries.ts.
+  ...LANGUAGE_TOURS,
+  // Small reference examples, one per language feature, kept separate from the
+  // long tour so a reader can open just the piece they need.
+  ...LANGUAGE_EXAMPLES,
 ];

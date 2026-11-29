@@ -20,6 +20,8 @@ export type LibraryGroup =
   | "Web & network"
   | "Serialization"
   | "Testing"
+  | "Tooling"
+  | "Concurrency"
   | "CLI"
   | "Database"
   | "Runtime"
@@ -29,7 +31,11 @@ export type LibraryGroup =
   | "Hardware"
   | "Systems"
   | "Mathematics"
-  | "Physics";
+  | "Physics"
+  | "Data structures"
+  | "Strings"
+  | "Math"
+  | "Time";
 
 export interface LibraryEntry {
   /** Stable id stored on the Import node. */
@@ -84,6 +90,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.util.Random;",
       lua: 'local math = require("math")',
       perl: "use List::Util qw(shuffle);",
+      julia: "using Random",
     },
     examples: {
       python: "random.randint(1, 6)",
@@ -94,6 +101,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "new Random().nextInt(6) + 1",
       lua: "math.random(1, 6)",
       perl: "int(rand(6)) + 1",
+      julia: "rand(1:6)",
     },
   },
   {
@@ -110,6 +118,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.time.*;",
       lua: 'local os = require("os")',
       perl: "use Time::HiRes qw(time);",
+      julia: "using Dates",
     },
     examples: {
       python: "datetime.datetime.now()",
@@ -120,6 +129,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "LocalDateTime.now()",
       lua: "os.time()",
       perl: "time()",
+      julia: "Dates.now()",
     },
   },
   {
@@ -162,6 +172,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import com.fasterxml.jackson.databind.ObjectMapper;",
       lua: 'local json = require("cjson")',
       perl: "use JSON::PP;",
+      julia: "using JSON3",
     },
     examples: {
       python: 'json.loads(text)["name"]',
@@ -172,6 +183,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: 'new ObjectMapper().readTree(text).get("name")',
       lua: "json.decode(text).name",
       perl: 'decode_json($text)->{name}',
+      julia: 'JSON3.read(text)["name"]',
     },
   },
   {
@@ -214,6 +226,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.net.*;",
       lua: 'local http = require("socket.http")',
       perl: "use LWP::UserAgent;",
+      julia: "using HTTP",
     },
     examples: {
       python: 'requests.get(url).text',
@@ -224,6 +237,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "new URL(url).openStream()",
       lua: 'http.request(url)',
       perl: "LWP::UserAgent->new->get($url)->decoded_content",
+      julia: "HTTP.get(url).body |> String",
     },
   },
   {
@@ -291,6 +305,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.security.*;",
       lua: 'local openssl = require("openssl")',
       perl: "use Digest::SHA;",
+      julia: "using SHA",
     },
     examples: {
       python: 'hashlib.sha256(text.encode()).hexdigest()',
@@ -301,6 +316,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "MessageDigest.getInstance(\"SHA-256\")",
       lua: "openssl.digest(\"sha256\", text)",
       perl: "Digest::SHA::sha256_hex($text)",
+      julia: "bytes2hex(sha256(text))",
     },
   },
   {
@@ -317,6 +333,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.sql.*;",
       lua: 'local luasql = require("luasql")',
       perl: "use DBI;",
+      julia: "using SQLite",
     },
     examples: {
       python: 'sqlite3.connect("app.db")',
@@ -327,6 +344,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "DriverManager.getConnection(url)",
       lua: 'luasql.sqlite3().sqlite3()',
       perl: 'DBI->connect($dsn, $user, $password)',
+      julia: 'SQLite.DB("app.db")',
     },
   },
   {
@@ -343,6 +361,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "import java.util.concurrent.*;",
       lua: 'local lanes = require("lanes")',
       perl: "use threads;",
+      julia: "using Base.Threads",
     },
     examples: {
       python: "threading.Thread(target=work).start()",
@@ -353,6 +372,7 @@ export const LIBRARIES: LibraryEntry[] = [
       java: "Executors.newSingleThreadExecutor().submit(work)",
       lua: "lanes.gen(\"*\", work)",
       perl: "threads->create(\\&work)",
+      julia: "Threads.@spawn work()",
     },
   },
 
@@ -366,12 +386,14 @@ export const LIBRARIES: LibraryEntry[] = [
       csharp: "using Xunit;",
       java: "import org.junit.jupiter.api.Test;",
       lua: 'local busted = require("busted")',
+      julia: "using Test",
     },
     examples: {
       python: "assert add(2, 2) == 4",
       csharp: "Assert.Equal(4, Add(2, 2));",
       java: "assertEquals(4, add(2, 2));",
       lua: "assert(add(2, 2) == 4)",
+      julia: "@test add(2, 2) == 4",
     },
   },
 
@@ -694,6 +716,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "use csv;",
       java: "import org.apache.commons.csv.CSVFormat;",
       perl: "use Text::CSV;",
+      julia: "using DelimitedFiles",
     },
     examples: {
       python: "list(csv.reader(text.splitlines()))",
@@ -702,6 +725,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "csv::Reader::from_reader(text.as_bytes())",
       java: "CSVFormat.DEFAULT.parse(new StringReader(text))",
       perl: "Text::CSV->new->getline($fh)",
+      julia: "readdlm(IOBuffer(text), ',')",
     },
   },
   {
@@ -717,6 +741,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "use uuid::Uuid;",
       java: "import java.util.UUID;",
       perl: "use Data::UUID;",
+      julia: "using UUIDs",
     },
     examples: {
       python: "str(uuid.uuid4())",
@@ -726,6 +751,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "Uuid::new_v4()",
       java: "UUID.randomUUID()",
       perl: "Data::UUID->new->create_str",
+      julia: "uuid4()",
     },
   },
   {
@@ -824,12 +850,14 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "use tracing;",
       java: "import org.apache.logging.log4j.Logger;",
       perl: "use Log::Log4perl;",
+      julia: "using Logging",
     },
     examples: {
       python: 'logging.getLogger("app").info("value = %s", value)',
       rust: 'tracing::info!("value = {}", value)',
       java: 'LogManager.getLogger(App.class).info("value = {}", value)',
       perl: 'Log::Log4perl->get_logger("app")->info("value = $value")',
+      julia: '@info "value = $value"',
     },
   },
   {
@@ -1019,6 +1047,135 @@ export const LIBRARIES: LibraryEntry[] = [
     summary: "Date and time handling for Rust, including time zones.",
     imports: { rust: "use chrono::Utc;" },
     examples: { rust: "Utc::now()" },
+  },
+  {
+    id: "datetime",
+    label: "Date & time",
+    group: "Time",
+    summary:
+      "The standard library's date and time types. The Now node covers elapsed milliseconds; this entry is for calendars, formatting and parsing.",
+    imports: {
+      python: "import datetime",
+      java: "import java.time.LocalDate;",
+      csharp: "using System;",
+      cpp: "#include <chrono>",
+    },
+    examples: {
+      python: "datetime.date.today()",
+      java: "LocalDate.now()",
+      csharp: "DateTime.UtcNow",
+      cpp: "std::chrono::system_clock::now()",
+    },
+  },
+  {
+    id: "node-test",
+    label: "node:test",
+    group: "Testing",
+    summary: "Node's built-in test runner: suites, cases, assertions and a TAP reporter.",
+    imports: {
+      javascript: 'import { test } from "node:test";',
+      typescript: 'import { test } from "node:test";',
+    },
+    examples: { javascript: 'test("adds", () => {});' },
+  },
+  {
+    id: "node-stream",
+    label: "node:stream",
+    group: "Standard library",
+    summary: "Readable, Writable and Transform streams for data that arrives in chunks.",
+    imports: {
+      javascript: 'import { Readable } from "node:stream";',
+      typescript: 'import { Readable } from "node:stream";',
+    },
+    examples: { javascript: "Readable.from([1, 2, 3])" },
+  },
+  {
+    id: "pino",
+    label: "Pino",
+    group: "Tooling",
+    summary: "A very fast JSON logger, with child loggers and level filtering.",
+    imports: {
+      javascript: 'import pino from "pino";',
+      typescript: 'import pino from "pino";',
+    },
+    examples: { javascript: 'pino().info("started")' },
+  },
+  {
+    id: "undici",
+    label: "Undici",
+    group: "Web & network",
+    summary: "Node's HTTP client: fetch, pooling and connection reuse.",
+    imports: {
+      javascript: 'import { fetch } from "undici";',
+      typescript: 'import { fetch } from "undici";',
+    },
+    examples: { javascript: "await fetch(url)" },
+  },
+  {
+    id: "socketio",
+    label: "Socket.IO",
+    group: "Web & network",
+    summary: "Bidirectional events over WebSockets with automatic reconnection.",
+    imports: {
+      javascript: 'import { Server } from "socket.io";',
+      typescript: 'import { Server } from "socket.io";',
+    },
+    examples: { javascript: "new Server(port)" },
+  },
+  {
+    id: "sharp",
+    label: "Sharp",
+    group: "Systems",
+    summary: "Image resizing and format conversion backed by libvips.",
+    imports: {
+      javascript: 'import sharp from "sharp";',
+      typescript: 'import sharp from "sharp";',
+    },
+    examples: { javascript: "await sharp(buffer).resize(320).toFile(out)" },
+  },
+  {
+    id: "dayjs",
+    label: "Day.js",
+    group: "Time",
+    summary: "A small date library with the same shape as Moment, plus plugins.",
+    imports: {
+      javascript: 'import dayjs from "dayjs";',
+      typescript: 'import dayjs from "dayjs";',
+    },
+    examples: { javascript: "dayjs().add(1, \"day\").format()" },
+  },
+  {
+    id: "cheerio",
+    label: "Cheerio",
+    group: "Data & science",
+    summary: "jQuery-style selection over parsed HTML, server-side.",
+    imports: {
+      javascript: 'import * as cheerio from "cheerio";',
+      typescript: 'import * as cheerio from "cheerio";',
+    },
+    examples: { javascript: 'cheerio.load(html)("a").text()' },
+  },
+  {
+    id: "vite",
+    label: "Vite",
+    group: "Tooling",
+    summary: "The dev server and build config this project itself uses.",
+    imports: {
+      javascript: 'import { defineConfig } from "vite";',
+      typescript: 'import { defineConfig } from "vite";',
+    },
+    examples: { javascript: "defineConfig({}) " },
+  },
+  {
+    id: "eslint",
+    label: "ESLint",
+    group: "Tooling",
+    summary: "Static analysis for JavaScript, with the programmatic Node API.",
+    imports: {
+      javascript: 'import { ESLint } from "eslint";',
+      typescript: 'import { ESLint } from "eslint";',
+    },
+    examples: { javascript: "new ESLint().lintText(code)" },
   },
   {
     id: "gson",
@@ -1369,6 +1526,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "use statrs::statistics::Statistics;",
       java: "import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;",
       perl: "use Statistics::Descriptive;",
+      julia: "using Statistics",
     },
     examples: {
       python: "statistics.median(samples)",
@@ -1378,6 +1536,7 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "samples.mean().unwrap();",
       java: "new DescriptiveStatistics(values).getPercentile(95);",
       perl: "Statistics::Descriptive::Full->new->mean();",
+      julia: "median(samples)",
     },
   },
   {
@@ -1509,6 +1668,937 @@ export const LIBRARIES: LibraryEntry[] = [
       rust: "let mut world = PhysicsWorld::new();",
     },
   },
+
+  // ---- JavaScript and TypeScript ecosystem ----
+  {
+    id: "node-fs",
+    label: "File system (node:fs)",
+    group: "Files & OS",
+    summary:
+      "Read and write files, list directories and inspect file metadata. Built into Node, so nothing is installed.",
+    imports: {
+      javascript: 'import fs from "node:fs";',
+      typescript: 'import fs from "node:fs";',
+    },
+    examples: {
+      javascript: 'fs.readFileSync("data.txt", "utf8")',
+      typescript: 'fs.readFileSync("data.txt", "utf8")',
+    },
+  },
+  {
+    id: "node-path",
+    label: "Paths (node:path)",
+    group: "Files & OS",
+    summary:
+      "Join, resolve and parse paths with the platform's separator handled for you. Built into Node.",
+    imports: {
+      javascript: 'import path from "node:path";',
+      typescript: 'import path from "node:path";',
+    },
+    examples: {
+      javascript: 'path.join("data", "notes.txt")',
+      typescript: 'path.join("data", "notes.txt")',
+    },
+  },
+  {
+    id: "express",
+    label: "Express",
+    group: "Web & network",
+    summary:
+      "The classic Node HTTP framework: routes, middleware and request/response helpers.",
+    imports: {
+      javascript: 'import express from "express";',
+      typescript: 'import express from "express";',
+    },
+    examples: {
+      javascript: 'const app = express();\napp.get("/", (req, res) => res.send("hello"));',
+      typescript: 'const app = express();\napp.get("/", (req, res) => res.send("hello"));',
+    },
+  },
+  {
+    id: "axios",
+    label: "axios",
+    group: "Web & network",
+    summary: "Promise-based HTTP client for browsers and Node, with JSON handled for you.",
+    imports: {
+      javascript: 'import axios from "axios";',
+      typescript: 'import axios from "axios";',
+    },
+    examples: {
+      javascript: 'const response = await axios.get("https://example.com");',
+      typescript: 'const response = await axios.get("https://example.com");',
+    },
+  },
+  {
+    id: "react",
+    label: "React",
+    group: "Web & network",
+    summary:
+      "Component UI library: describe the view as a function of state and let React update the DOM.",
+    imports: {
+      javascript: 'import React from "react";',
+      typescript: 'import React from "react";',
+    },
+    examples: {
+      javascript: 'React.createElement("h1", null, "hello")',
+      typescript: 'React.createElement("h1", null, "hello")',
+    },
+  },
+  {
+    id: "lodash",
+    label: "Lodash",
+    group: "Collections",
+    summary:
+      "Small utilities for arrays, objects and text: grouping, debouncing, deep equality and safe gets.",
+    imports: {
+      javascript: 'import _ from "lodash";',
+      typescript: 'import _ from "lodash";',
+    },
+    examples: {
+      javascript: '_.groupBy(items, "kind")',
+      typescript: '_.groupBy(items, "kind")',
+    },
+  },
+  {
+    id: "zod",
+    label: "Zod",
+    group: "Serialization",
+    summary:
+      "Schema validation with TypeScript types inferred from the schema, so parsed data is typed.",
+    imports: {
+      javascript: 'import { z } from "zod";',
+      typescript: 'import { z } from "zod";',
+    },
+    examples: {
+      javascript: 'const User = z.object({ name: z.string() });\nUser.parse({ name: "Ada" });',
+      typescript: 'const User = z.object({ name: z.string() });\nUser.parse({ name: "Ada" });',
+    },
+  },
+  {
+    id: "vitest",
+    label: "Vitest",
+    group: "Testing",
+    summary: "Vite-native test runner with Jest-compatible expect assertions and watch mode.",
+    imports: {
+      javascript: 'import { describe, expect, it } from "vitest";',
+      typescript: 'import { describe, expect, it } from "vitest";',
+    },
+    examples: {
+      javascript: 'it("adds", () => { expect(1 + 1).toBe(2); });',
+      typescript: 'it("adds", () => { expect(1 + 1).toBe(2); });',
+    },
+  },
+
+  // ---- PHP ecosystem ----
+  {
+    id: "composer",
+    label: "Composer autoloader",
+    group: "Runtime",
+    summary:
+      "Loads every installed package. Required once at the top of a script that uses third-party code.",
+    imports: {
+      php: "require __DIR__ . '/vendor/autoload.php';",
+    },
+    examples: {
+      php: "require __DIR__ . '/vendor/autoload.php';",
+    },
+  },
+  {
+    id: "guzzle",
+    label: "Guzzle",
+    group: "Web & network",
+    summary: "HTTP client for PHP with a PSR-7 request/response API and middleware.",
+    imports: {
+      php: "use GuzzleHttp\\Client;",
+    },
+    examples: {
+      php: 'new Client(["timeout" => 5])->get("https://example.com");',
+    },
+  },
+  {
+    id: "monolog",
+    label: "Monolog",
+    group: "Runtime",
+    summary: "PSR-3 logger with handlers for files, streams, Syslog and Slack.",
+    imports: {
+      php: "use Monolog\\Logger;",
+    },
+    examples: {
+      php: '(new Logger("app"))->warning("quota almost gone");',
+    },
+  },
+  {
+    id: "phpunit",
+    label: "PHPUnit",
+    group: "Testing",
+    summary: "The standard PHP test framework: assertions, fixtures and data providers.",
+    imports: {
+      php: "use PHPUnit\\Framework\\TestCase;",
+    },
+    examples: {
+      php: "$this->assertSame(2, 1 + 1);",
+    },
+  },
+  {
+    id: "illuminate-support",
+    label: "Laravel Collections",
+    group: "Collections",
+    summary:
+      "Laravel's chainable collection helpers (map, filter, groupBy, pluck) usable outside the framework.",
+    imports: {
+      php: "use Illuminate\\Support\\Collection;",
+    },
+    examples: {
+      php: 'Collection::make([1, 2, 3])->sum();',
+    },
+  },
+  {
+    id: "symfony-console",
+    label: "Symfony Console",
+    group: "CLI",
+    summary: "Command classes, arguments, options and coloured output for PHP command-line tools.",
+    imports: {
+      php: "use Symfony\\Component\\Console\\Application;",
+    },
+    examples: {
+      php: '(new Application("studio", "1.0"))->run();',
+    },
+  },
+
+  // ---- CSS ecosystem ----
+  {
+    id: "css-tailwind",
+    label: "Tailwind CSS",
+    group: "Web & network",
+    summary:
+      "Utility classes generated from a design scale. Import it in the stylesheet or let the build tool inject it.",
+    imports: {
+      css: '@import "tailwindcss";',
+    },
+    examples: {
+      css: '<div class="flex gap-2 p-4">…</div>',
+    },
+  },
+  {
+    id: "css-bootstrap",
+    label: "Bootstrap",
+    group: "Web & network",
+    summary: "Prebuilt components and grid, available as one CSS file from a CDN.",
+    imports: {
+      css: '@import url("https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css");',
+    },
+    examples: {
+      css: '<button class="btn btn-primary">Save</button>',
+    },
+  },
+  {
+    id: "css-normalize",
+    label: "normalize.css",
+    group: "Web & network",
+    summary:
+      "A small reset that keeps useful defaults while making them consistent across browsers.",
+    imports: {
+      css: '@import url("https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.css");',
+    },
+    examples: {
+      css: 'html {\n  -webkit-text-size-adjust: 100%;\n}',
+    },
+  },
+  {
+    id: "css-animate",
+    label: "Animate.css",
+    group: "Web & network",
+    summary: "Ready-made keyframe animations applied with a class name.",
+    imports: {
+      css: '@import url("https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css");',
+    },
+    examples: {
+      css: '<div class="animate__animated animate__fadeIn">…</div>',
+    },
+  },
+
+  // ---- Node built-ins and npm packages ----
+  {
+    id: "node-crypto",
+    label: "Crypto (node:crypto)",
+    group: "Runtime",
+    summary: "Hashes, HMACs, random bytes and UUIDs. Built into Node.",
+    imports: {
+      javascript: 'import crypto from "node:crypto";',
+      typescript: 'import crypto from "node:crypto";',
+    },
+    examples: {
+      javascript: 'crypto.randomUUID()',
+      typescript: 'crypto.randomUUID()',
+    },
+  },
+  {
+    id: "node-os",
+    label: "OS (node:os)",
+    group: "Files & OS",
+    summary: "Platform, CPUs, memory and home directory. Built into Node.",
+    imports: {
+      javascript: 'import os from "node:os";',
+      typescript: 'import os from "node:os";',
+    },
+    examples: { javascript: "os.platform()", typescript: "os.platform()" },
+  },
+  {
+    id: "node-child-process",
+    label: "Child processes (node:child_process)",
+    group: "Systems",
+    summary: "Run a command and read its output, or hand it the terminal. Built into Node.",
+    imports: {
+      javascript: 'import { execFileSync } from "node:child_process";',
+      typescript: 'import { execFileSync } from "node:child_process";',
+    },
+    examples: {
+      javascript: 'execFileSync("git", ["status"], { encoding: "utf8" })',
+      typescript: 'execFileSync("git", ["status"], { encoding: "utf8" })',
+    },
+  },
+  {
+    id: "node-zlib",
+    label: "Compression (node:zlib)",
+    group: "Serialization",
+    summary: "gzip, deflate and brotli in both directions. Built into Node.",
+    imports: {
+      javascript: 'import zlib from "node:zlib";',
+      typescript: 'import zlib from "node:zlib";',
+    },
+    examples: {
+      javascript: "zlib.gzipSync(Buffer.from(\"data\"))",
+      typescript: "zlib.gzipSync(Buffer.from(\"data\"))",
+    },
+  },
+  {
+    id: "node-url",
+    label: "URL (node:url)",
+    group: "Web & network",
+    summary: "Parse and build URLs, and convert between path and file URLs.",
+    imports: {
+      javascript: 'import { fileURLToPath, URL } from "node:url";',
+      typescript: 'import { fileURLToPath, URL } from "node:url";',
+    },
+    examples: {
+      javascript: 'new URL("https://example.com/a?b=1").searchParams.get("b")',
+      typescript: 'new URL("https://example.com/a?b=1").searchParams.get("b")',
+    },
+  },
+  {
+    id: "node-worker-threads",
+    label: "Worker threads (node:worker_threads)",
+    group: "Systems",
+    summary: "Run JavaScript on another thread with message passing. Built into Node.",
+    imports: {
+      javascript: 'import { Worker } from "node:worker_threads";',
+      typescript: 'import { Worker } from "node:worker_threads";',
+    },
+    examples: {
+      javascript: 'new Worker(new URL("./worker.js", import.meta.url))',
+      typescript: 'new Worker(new URL("./worker.js", import.meta.url))',
+    },
+  },
+  {
+    id: "node-readline",
+    label: "Readline (node:readline)",
+    group: "CLI",
+    summary: "Line-by-line input from a terminal or a stream. Built into Node.",
+    imports: {
+      javascript: 'import readline from "node:readline/promises";',
+      typescript: 'import readline from "node:readline/promises";',
+    },
+    examples: {
+      javascript: 'await readline.createInterface({ input: process.stdin }).question("name? ")',
+      typescript: 'await readline.createInterface({ input: process.stdin }).question("name? ")',
+    },
+  },
+  {
+    id: "commander",
+    label: "Commander",
+    group: "CLI",
+    summary: "Subcommands, options, help text and typed arguments for Node CLIs.",
+    imports: {
+      javascript: 'import { Command } from "commander";',
+      typescript: 'import { Command } from "commander";',
+    },
+    examples: {
+      javascript: 'new Command().option("-n, --name <name>").parse()',
+      typescript: 'new Command().option("-n, --name <name>").parse()',
+    },
+  },
+  {
+    id: "dotenv",
+    label: "dotenv",
+    group: "Runtime",
+    summary: "Load a .env file into process.env during development.",
+    imports: {
+      javascript: 'import "dotenv/config";',
+      typescript: 'import "dotenv/config";',
+    },
+    examples: {
+      javascript: "process.env.DATABASE_URL",
+      typescript: "process.env.DATABASE_URL",
+    },
+  },
+  {
+    id: "ws",
+    label: "ws (WebSocket)",
+    group: "Web & network",
+    summary: "WebSocket client and server for Node, with a browser-shaped API.",
+    imports: {
+      javascript: 'import { WebSocketServer } from "ws";',
+      typescript: 'import { WebSocketServer } from "ws";',
+    },
+    examples: {
+      javascript: 'new WebSocketServer({ port: 8080 })',
+      typescript: 'new WebSocketServer({ port: 8080 })',
+    },
+  },
+  {
+    id: "mongoose",
+    label: "Mongoose",
+    group: "Database",
+    summary: "Schema-based models and queries for MongoDB.",
+    imports: {
+      javascript: 'import mongoose from "mongoose";',
+      typescript: 'import mongoose from "mongoose";',
+    },
+    examples: {
+      javascript: 'await mongoose.connect(process.env.MONGO_URL)\nawait User.find({ active: true })',
+      typescript: 'await mongoose.connect(process.env.MONGO_URL)\nawait User.find({ active: true })',
+    },
+  },
+  {
+    id: "date-fns",
+    label: "date-fns",
+    group: "Standard library",
+    summary: "Small date functions without a mutable object model.",
+    imports: {
+      javascript: 'import { addDays, format } from "date-fns";',
+      typescript: 'import { addDays, format } from "date-fns";',
+    },
+    examples: {
+      javascript: 'format(addDays(new Date(), 7), "yyyy-MM-dd")',
+      typescript: 'format(addDays(new Date(), 7), "yyyy-MM-dd")',
+    },
+  },
+
+  // ---- PHP packages ----
+  {
+    id: "php-dotenv",
+    label: "phpdotenv",
+    group: "Runtime",
+    summary: "Load a .env file into $_ENV and getenv() during development.",
+    imports: {
+      php: "use Dotenv\\Dotenv\\Dotenv;",
+    },
+    examples: {
+      php: 'Dotenv::createImmutable(__DIR__)->load();',
+    },
+  },
+  {
+    id: "php-carbon",
+    label: "Carbon",
+    group: "Standard library",
+    summary: "Readable date arithmetic and formatting on top of DateTime.",
+    imports: {
+      php: "use Carbon\\Carbon;",
+    },
+    examples: {
+      php: "Carbon::now()->addWeek()->format('Y-m-d');",
+    },
+  },
+  {
+    id: "php-twig",
+    label: "Twig",
+    group: "Serialization",
+    summary: "Template engine with inheritance, escaping and a sandbox for untrusted templates.",
+    imports: {
+      php: "use Twig\\Environment;",
+    },
+    examples: {
+      php: "(new Environment($loader))->render('page.html.twig', ['name' => 'Ada']);",
+    },
+  },
+  {
+    id: "php-redis",
+    label: "Predis",
+    group: "Database",
+    summary: "Redis client in pure PHP: strings, hashes, lists, pub/sub and pipelines.",
+    imports: {
+      php: "use Predis\\Client;",
+    },
+    examples: {
+      php: '$redis = new Client(); $redis->set("key", "value");',
+    },
+  },
+  {
+    id: "php-mailer",
+    label: "PHPMailer",
+    group: "Web & network",
+    summary: "SMTP mail with attachments, HTML bodies and authentication.",
+    imports: {
+      php: "use PHPMailer\\PHPMailer\\PHPMailer;",
+    },
+    examples: {
+      php: '$mail = new PHPMailer(true); $mail->addAddress("a@example.com");',
+    },
+  },
+  {
+    id: "php-uuid",
+    label: "Ramsey UUID",
+    group: "Standard library",
+    summary: "RFC 4122 UUID generation and parsing, including version 4 and 7.",
+    imports: {
+      php: "use Ramsey\\Uuid\\Uuid;",
+    },
+    examples: {
+      php: "Uuid::uuid4()->toString();",
+    },
+  },
+  {
+    id: "php-csv",
+    label: "League CSV",
+    group: "Serialization",
+    summary: "Streaming CSV reader and writer with headers and encoding control.",
+    imports: {
+      php: "use League\\Csv\\Reader;",
+    },
+    examples: {
+      php: "Reader::createFromPath('data.csv')->getRecords();",
+    },
+  },
+  {
+    id: "php-yaml",
+    label: "Symfony YAML",
+    group: "Serialization",
+    summary: "Parse and dump YAML with object support and flags for safe parsing.",
+    imports: {
+      php: "use Symfony\\Component\\Yaml\\Yaml;",
+    },
+    examples: {
+      php: "Yaml::parseFile('config.yaml');",
+    },
+  },
+  {
+    id: "php-doctrine",
+    label: "Doctrine ORM",
+    group: "Database",
+    summary: "Data-mapper ORM with entities, repositories, migrations and DQL.",
+    imports: {
+      php: "use Doctrine\\ORM\\EntityManager;",
+    },
+    examples: {
+      php: "$em->getRepository(User::class)->findAll();",
+    },
+  },
+
+  // ---- Ruby standard library and gems ----
+  {
+    id: "swift-foundation",
+    label: "Foundation (Swift)",
+    group: "Standard library",
+    summary: "Strings, dates, URLs, JSON and the rest of Apple's cross-platform base library.",
+    imports: { swift: "import Foundation" },
+    examples: { swift: "let data = try JSONEncoder().encode([\"id\": 1])" },
+  },
+  {
+    id: "swift-argument-parser",
+    label: "ArgumentParser (Swift)",
+    group: "CLI",
+    summary: "Apple's command-line argument parser, built on the ArgumentParser package.",
+    imports: { swift: "import ArgumentParser" },
+    examples: { swift: "struct Tool: ParsableCommand { @Argument var name: String }" },
+  },
+  {
+    id: "swift-collections",
+    label: "Collections (Swift)",
+    group: "Data structures",
+    summary: "Deque, OrderedDictionary and other data structures for Swift.",
+    imports: { swift: "import Collections" },
+    examples: { swift: "var queue = Deque<Int>()" },
+  },
+  {
+    id: "swift-xctest",
+    label: "XCTest (Swift)",
+    group: "Testing",
+    summary: "Apple's unit-testing framework, shipped with the toolchain.",
+    imports: { swift: "import XCTest" },
+    examples: { swift: "XCTAssertEqual(2 + 2, 4)" },
+  },
+  {
+    id: "pascal-sysutils",
+    label: "SysUtils (Free Pascal)",
+    group: "Standard library",
+    summary: "File handling, string conversion, exceptions and platform helpers from the RTL.",
+    imports: { pascal: "uses SysUtils;" },
+    examples: { pascal: "writeln(IntToStr(42));" },
+  },
+  {
+    id: "pascal-strutils",
+    label: "StrUtils (Free Pascal)",
+    group: "Strings",
+    summary: "String search, replacement, padding and case helpers from the RTL.",
+    imports: { pascal: "uses StrUtils;" },
+    examples: { pascal: "writeln(StringReplace('a-b', '-', '+', [rfReplaceAll]));" },
+  },
+  {
+    id: "pascal-math",
+    label: "Math (Free Pascal)",
+    group: "Math",
+    summary: "Trigonometry, logarithms, rounding and power functions.",
+    imports: { pascal: "uses Math;" },
+    examples: { pascal: "writeln(Power(2, 10));" },
+  },
+  {
+    id: "pascal-dateutils",
+    label: "DateUtils (Free Pascal)",
+    group: "Time",
+    summary: "Date arithmetic and formatting on top of TDateTime.",
+    imports: { pascal: "uses DateUtils;" },
+    examples: { pascal: "writeln(FormatDateTime('yyyy-mm-dd', Now));" },
+  },
+  {
+    id: "c-stdio",
+    label: "stdio.h (C)",
+    group: "Standard library",
+    summary: "Formatted output, input and file handles.",
+    imports: { c: "#include <stdio.h>", cilk: "#include <stdio.h>" },
+    examples: { c: 'printf("%lld\\n", 42LL);' },
+  },
+  {
+    id: "c-stdlib",
+    label: "stdlib.h (C)",
+    group: "Standard library",
+    summary: "Memory allocation, conversions, random numbers and process exit.",
+    imports: { c: "#include <stdlib.h>", cilk: "#include <stdlib.h>" },
+    examples: { c: "char *end; long long n = strtoll(\"42\", &end, 10);" },
+  },
+  {
+    id: "c-string",
+    label: "string.h (C)",
+    group: "Strings",
+    summary: "Length, copy, compare, search and concatenate for C strings.",
+    imports: { c: "#include <string.h>", cilk: "#include <string.h>" },
+    examples: { c: "printf(\"%zu\\n\", strlen(\"hello\"));" },
+  },
+  {
+    id: "c-math",
+    label: "math.h (C)",
+    group: "Mathematics",
+    summary: "Powers, roots, rounding and trigonometry; link with -lm on Unix.",
+    imports: { c: "#include <math.h>", cilk: "#include <math.h>" },
+    examples: { c: "double r = sqrt(2.0);" },
+  },
+  {
+    id: "c-time",
+    label: "time.h (C)",
+    group: "Time",
+    summary: "Wall-clock time, formatting and CPU time.",
+    imports: { c: "#include <time.h>", cilk: "#include <time.h>" },
+    examples: { c: "time_t now = time(NULL);" },
+  },
+  {
+    id: "zig-std",
+    label: "std (Zig)",
+    group: "Standard library",
+    summary: "The Zig standard library: formatting, collections, I/O, memory and JSON.",
+    imports: { zig: 'const std = @import("std");' },
+    examples: { zig: 'std.debug.print("{d}\\n", .{42});' },
+  },
+  {
+    id: "zig-json",
+    label: "std.json (Zig)",
+    group: "Serialization",
+    summary: "Parse and stringify JSON from the standard library.",
+    imports: { zig: 'const std = @import("std");' },
+    examples: { zig: "const parsed = try std.json.parseFromSlice(Value, allocator, text, .{});" },
+  },
+  {
+    id: "lisp-sbcl",
+    label: "SBCL runtime (Lisp)",
+    group: "Runtime",
+    summary: "The SBCL standard library: formatting, sequences, hash tables and the compiler.",
+    imports: { lisp: "; SBCL built-in" },
+    examples: { lisp: '(format t "~a~%" (length (list 1 2 3)))' },
+  },
+  {
+    id: "lisp-asdf",
+    label: "ASDF (Lisp)",
+    group: "Tooling",
+    summary: "The system definition facility used to load Lisp projects and their dependencies.",
+    imports: { lisp: '(require "asdf")' },
+    examples: { lisp: '(asdf:load-system "alexandria")' },
+  },
+  {
+    id: "cilk-runtime",
+    label: "Cilk runtime",
+    group: "Concurrency",
+    summary: "The Cilk Plus runtime header for `cilk_for`, reducers and spawn.",
+    imports: { cilk: "#include <cilk/cilk.h>" },
+    examples: { cilk: "cilk_for (long long i = 0; i < 8; i++) { }" },
+  },
+  {
+    id: "ruby-json",
+    label: "JSON (Ruby)",
+    group: "Standard library",
+    summary: "Parse and generate JSON from the standard library.",
+    imports: { ruby: 'require "json"' },
+    examples: { ruby: "JSON.generate({ name: 'Ada' })" },
+  },
+  {
+    id: "ruby-yaml",
+    label: "YAML (Ruby)",
+    group: "Serialization",
+    summary: "Psych-based YAML parsing and dumping, part of the standard library.",
+    imports: { ruby: 'require "yaml"' },
+    examples: { ruby: "YAML.safe_load(File.read('config.yaml'))" },
+  },
+  {
+    id: "ruby-csv",
+    label: "CSV (Ruby)",
+    group: "Serialization",
+    summary: "Streaming CSV read and write with headers and converters.",
+    imports: { ruby: 'require "csv"' },
+    examples: { ruby: "CSV.foreach('data.csv', headers: true) { |row| puts row['name'] }" },
+  },
+  {
+    id: "ruby-nethttp",
+    label: "Net::HTTP",
+    group: "Web & network",
+    summary: "HTTP client from the standard library: requests, redirects, TLS and timeouts.",
+    imports: { ruby: 'require "net/http"' },
+    examples: { ruby: 'Net::HTTP.get_response(URI("https://example.com")).body' },
+  },
+  {
+    id: "ruby-sqlite3",
+    label: "SQLite3 (Ruby)",
+    group: "Database",
+    summary: "SQLite bindings with prepared statements and transactions.",
+    imports: { ruby: 'require "sqlite3"' },
+    examples: { ruby: 'SQLite3::Database.new("app.db").execute("select 1")' },
+  },
+  {
+    id: "ruby-minitest",
+    label: "Minitest",
+    group: "Testing",
+    summary: "The standard-library test framework: assertions, specs and mocking.",
+    imports: { ruby: 'require "minitest/autorun"' },
+    examples: { ruby: "assert_equal 2, 1 + 1" },
+  },
+  {
+    id: "ruby-optparse",
+    label: "OptionParser",
+    group: "CLI",
+    summary: "Standard-library option parsing with switches, types and help text.",
+    imports: { ruby: 'require "optparse"' },
+    examples: { ruby: "OptionParser.new { |o| o.on('-n NAME') { |v| name = v } }.parse!" },
+  },
+  {
+    id: "ruby-logger",
+    label: "Logger",
+    group: "Runtime",
+    summary: "Standard-library logger with levels, rotation and a pluggable formatter.",
+    imports: { ruby: 'require "logger"' },
+    examples: { ruby: 'Logger.new($stdout).warn("quota almost gone")' },
+  },
+  {
+    id: "ruby-securerandom",
+    label: "SecureRandom",
+    group: "Runtime",
+    summary: "Cryptographically secure random bytes, hex strings and UUIDs.",
+    imports: { ruby: 'require "securerandom"' },
+    examples: { ruby: "SecureRandom.uuid" },
+  },
+  {
+    id: "ruby-set",
+    label: "Set",
+    group: "Collections",
+    summary: "Hash-backed set with membership, union, intersection and difference.",
+    imports: { ruby: 'require "set"' },
+    examples: { ruby: "Set.new([1, 2, 3]).include?(2)" },
+  },
+  {
+    id: "ruby-rspec",
+    label: "RSpec",
+    group: "Testing",
+    summary: "Behaviour-driven testing with describe/it blocks and rich matchers.",
+    imports: { ruby: 'require "rspec"' },
+    examples: { ruby: "expect(1 + 1).to eq(2)" },
+  },
+  {
+    id: "ruby-sinatra",
+    label: "Sinatra",
+    group: "Web & network",
+    summary: "Minimal HTTP routing: a route block returns the response body.",
+    imports: { ruby: 'require "sinatra"' },
+    examples: { ruby: 'get "/" do\n  "hello"\nend' },
+  },
+
+  // ---- Dart packages ----
+  {
+    id: "dart-convert",
+    label: "dart:convert",
+    group: "Standard library",
+    summary: "JSON, UTF-8, base64 and hex codecs from the SDK.",
+    imports: { dart: "import 'dart:convert';" },
+    examples: { dart: "jsonDecode('{\"a\": 1}')" },
+  },
+  {
+    id: "dart-io",
+    label: "dart:io",
+    group: "Files & OS",
+    summary: "Files, directories, sockets, processes and stdin/stdout.",
+    imports: { dart: "import 'dart:io';" },
+    examples: { dart: "File('data.txt').readAsStringSync()" },
+  },
+  {
+    id: "dart-math",
+    label: "dart:math",
+    group: "Standard library",
+    summary: "Powers, roots, trigonometry, random numbers and constants.",
+    imports: { dart: "import 'dart:math';" },
+    examples: { dart: "sqrt(16)" },
+  },
+  {
+    id: "dart-async",
+    label: "dart:async",
+    group: "Concurrency",
+    summary: "Futures, streams, timers and completers.",
+    imports: { dart: "import 'dart:async';" },
+    examples: { dart: "await Future.delayed(Duration(seconds: 1));" },
+  },
+  {
+    id: "dart-collection",
+    label: "dart:collection",
+    group: "Collections",
+    summary: "Queues, linked lists, maps with insertion order and set views.",
+    imports: { dart: "import 'dart:collection';" },
+    examples: { dart: "ListQueue<int>()..addAll([1, 2, 3])" },
+  },
+  {
+    id: "dart-http",
+    label: "package:http",
+    group: "Web & network",
+    summary: "HTTP requests for command-line apps, Flutter and the web.",
+    imports: { dart: "import 'package:http/http.dart' as http;" },
+    examples: { dart: "await http.get(Uri.parse('https://example.com'))" },
+  },
+  {
+    id: "dart-test",
+    label: "package:test",
+    group: "Testing",
+    summary: "The standard Dart test runner: groups, matchers and async expectations.",
+    imports: { dart: "import 'package:test/test.dart';" },
+    examples: { dart: "expect(1 + 1, equals(2));" },
+  },
+  {
+    id: "dart-path",
+    label: "package:path",
+    group: "Files & OS",
+    summary: "Platform-aware path joining, splitting and normalising.",
+    imports: { dart: "import 'package:path/path.dart' as p;" },
+    examples: { dart: "p.join('data', 'notes.txt')" },
+  },
+  {
+    id: "dart-args",
+    label: "package:args",
+    group: "CLI",
+    summary: "Option and command parsing with help text for Dart CLIs.",
+    imports: { dart: "import 'package:args/args.dart';" },
+    examples: { dart: "ArgParser()..addOption('name', abbr: 'n')" },
+  },
+  {
+    id: "dart-yaml",
+    label: "package:yaml",
+    group: "Serialization",
+    summary: "YAML parsing into maps and lists.",
+    imports: { dart: "import 'package:yaml/yaml.dart';" },
+    examples: { dart: "loadYaml('name: Ada')['name']" },
+  },
+
+  // ---- Bash ----
+  {
+    id: "bash-completion",
+    label: "bash-completion",
+    group: "CLI",
+    summary:
+      "Tab completion for commands, paths and options; sourced into an interactive shell.",
+    // Documented, not run: the file is a distribution path that does not exist
+    // on every machine, and sourcing it blindly makes every generated program
+    // print an error before its first line of real output.
+    imports: { bash: "# source /usr/share/bash-completion/bash_completion" },
+    examples: {
+      bash: "complete -W 'start stop restart' service",
+    },
+  },
+
+  // ---- PowerShell modules ----
+  {
+    id: "ps-utility",
+    label: "Microsoft.PowerShell.Utility",
+    group: "Standard library",
+    summary: "JSON/CSV conversion, formatting, sorting and the core cmdlets.",
+    imports: { powershell: "Import-Module Microsoft.PowerShell.Utility" },
+    examples: { powershell: "Get-Date | ConvertTo-Json" },
+  },
+  {
+    id: "ps-management",
+    label: "Microsoft.PowerShell.Management",
+    group: "Files & OS",
+    summary: "Files, directories, registry, processes and services.",
+    imports: { powershell: "Import-Module Microsoft.PowerShell.Management" },
+    examples: { powershell: "Get-ChildItem -Path . -Filter *.ps1" },
+  },
+  {
+    id: "ps-archive",
+    label: "Microsoft.PowerShell.Archive",
+    group: "Serialization",
+    summary: "Compress-Archive and Expand-Archive for zip files.",
+    imports: { powershell: "Import-Module Microsoft.PowerShell.Archive" },
+    examples: { powershell: "Compress-Archive -Path .\\dist -DestinationPath dist.zip" },
+  },
+  {
+    id: "ps-pester",
+    label: "Pester",
+    group: "Testing",
+    summary: "The PowerShell test framework: Describe/It blocks and assertions.",
+    imports: { powershell: "Import-Module Pester" },
+    examples: { powershell: "Describe 'sum' { It 'adds' { 1 + 1 | Should -Be 2 } }" },
+  },
+  {
+    id: "ps-importexcel",
+    label: "ImportExcel",
+    group: "Serialization",
+    summary: "Read and write .xlsx files without Excel installed.",
+    imports: { powershell: "Import-Module ImportExcel" },
+    examples: { powershell: "Import-Excel .\\report.xlsx" },
+  },
+  {
+    id: "ps-sqlserver",
+    label: "SqlServer",
+    group: "Database",
+    summary: "Query SQL Server with Invoke-Sqlcmd and the SqlServer provider.",
+    imports: { powershell: "Import-Module SqlServer" },
+    examples: { powershell: "Invoke-Sqlcmd -Query 'select 1' -ServerInstance localhost" },
+  },
+  {
+    id: "ps-psscriptanalyzer",
+    label: "PSScriptAnalyzer",
+    group: "Tooling",
+    summary: "Static analysis and style rules for PowerShell scripts.",
+    imports: { powershell: "Import-Module PSScriptAnalyzer" },
+    examples: { powershell: "Invoke-ScriptAnalyzer -Path .\\main.ps1" },
+  },
+  {
+    id: "ps-threading",
+    label: "System.Threading",
+    group: "Concurrency",
+    summary: "Tasks, cancellation and timers from .NET, imported by namespace.",
+    imports: { powershell: "using namespace System.Threading" },
+    examples: { powershell: "[System.Threading.Tasks.Task]::Delay(1000).Wait()" },
+  },
 ];
 
 /**
@@ -1525,6 +2615,7 @@ export const LIBRARY_INSTALLS: Partial<Record<string, Partial<Record<LanguageId,
   scipy: { python: "pip install scipy" },
   matplotlib: { python: "pip install matplotlib" },
   http: {
+    julia: `julia -e 'using Pkg; Pkg.add("HTTP")'`,
     python: "pip install requests",
     cpp: "vcpkg install curl",
     rust: "cargo add reqwest",
@@ -1572,6 +2663,7 @@ export const LIBRARY_INSTALLS: Partial<Record<string, Partial<Record<LanguageId,
     perl: "cpanm DBI",
     java: "Add the JDBC driver for your database",
     go: "go get a database driver (for example github.com/lib/pq)",
+    julia: `julia -e 'using Pkg; Pkg.add("SQLite")'`,
   },
   threading: { lua: "luarocks install lanes" },
 
@@ -1581,6 +2673,7 @@ export const LIBRARY_INSTALLS: Partial<Record<string, Partial<Record<LanguageId,
     rust: "cargo add serde_json",
     java: "Maven: com.fasterxml.jackson.core:jackson-databind",
     lua: "luarocks install lua-cjson",
+    julia: `julia -e 'using Pkg; Pkg.add("JSON3")'`,
   },
   cli: {
     cpp: "vcpkg install cli11",
@@ -1858,6 +2951,49 @@ export const LIBRARY_INSTALLS: Partial<Record<string, Partial<Record<LanguageId,
     csharp: "dotnet add package BepuPhysics",
     rust: "cargo add rapier3d",
   },
+  // JavaScript, TypeScript and CSS
+  express: { javascript: "npm install express", typescript: "npm install express" },
+  axios: { javascript: "npm install axios", typescript: "npm install axios" },
+  react: { javascript: "npm install react", typescript: "npm install react" },
+  lodash: { javascript: "npm install lodash", typescript: "npm install lodash" },
+  zod: { javascript: "npm install zod", typescript: "npm install zod" },
+  vitest: { javascript: "npm install --save-dev vitest", typescript: "npm install --save-dev vitest" },
+  "css-tailwind": { css: "npm install --save-dev tailwindcss" },
+  "css-bootstrap": { css: "CDN import — nothing to install, or npm install bootstrap" },
+  "css-normalize": { css: "CDN import — nothing to install, or npm install normalize.css" },
+  "css-animate": { css: "CDN import — nothing to install, or npm install animate.css" },
+  // PHP
+  guzzle: { php: "composer require guzzlehttp/guzzle" },
+  monolog: { php: "composer require monolog/monolog" },
+  phpunit: { php: "composer require --dev phpunit/phpunit" },
+  "illuminate-support": { php: "composer require illuminate/support" },
+  "symfony-console": { php: "composer require symfony/console" },
+  "php-dotenv": { php: "composer require vlucas/phpdotenv" },
+  "php-carbon": { php: "composer require nesbot/carbon" },
+  "php-twig": { php: "composer require twig/twig" },
+  "php-redis": { php: "composer require predis/predis" },
+  "php-mailer": { php: "composer require phpmailer/phpmailer" },
+  "php-uuid": { php: "composer require ramsey/uuid" },
+  "php-csv": { php: "composer require league/csv" },
+  "php-yaml": { php: "composer require symfony/yaml" },
+  "php-doctrine": { php: "composer require doctrine/orm" },
+  commander: { javascript: "npm install commander", typescript: "npm install commander" },
+  dotenv: { javascript: "npm install dotenv", typescript: "npm install dotenv" },
+  ws: { javascript: "npm install ws", typescript: "npm install ws" },
+  mongoose: { javascript: "npm install mongoose", typescript: "npm install mongoose" },
+  "date-fns": { javascript: "npm install date-fns", typescript: "npm install date-fns" },
+  "ruby-sqlite3": { ruby: "gem install sqlite3" },
+  "ruby-rspec": { ruby: "gem install rspec" },
+  "ruby-sinatra": { ruby: "gem install sinatra" },
+  "dart-http": { dart: "dart pub add http" },
+  "dart-test": { dart: "dart pub add dev:test" },
+  "dart-path": { dart: "dart pub add path" },
+  "dart-args": { dart: "dart pub add args" },
+  "dart-yaml": { dart: "dart pub add yaml" },
+  "ps-pester": { powershell: "Install-Module Pester -Scope CurrentUser" },
+  "ps-importexcel": { powershell: "Install-Module ImportExcel -Scope CurrentUser" },
+  "ps-sqlserver": { powershell: "Install-Module SqlServer -Scope CurrentUser" },
+  "ps-psscriptanalyzer": { powershell: "Install-Module PSScriptAnalyzer -Scope CurrentUser" },
 };
 
 /**
@@ -1869,6 +3005,53 @@ export const LIBRARY_INSTALLS: Partial<Record<string, Partial<Record<LanguageId,
 export const LIBRARY_CALL_HINTS: Partial<
   Record<LanguageId, readonly (readonly [prefix: string, libraryId: string])[]>
 > = {
+  ruby: [
+    ["JSON.", "ruby-json"],
+    ["YAML.", "ruby-yaml"],
+    ["CSV.", "ruby-csv"],
+    ["Net::HTTP", "ruby-nethttp"],
+    ["SQLite3", "ruby-sqlite3"],
+    ["SecureRandom", "ruby-securerandom"],
+    ["Logger.", "ruby-logger"],
+  ],
+  dart: [
+    ["json.", "dart-convert"],
+    ["math.", "dart-math"],
+    ["http.", "dart-http"],
+    ["p.", "dart-path"],
+    ["File(", "dart-io"],
+  ],
+  powershell: [
+    ["Get-", "ps-management"],
+    ["Set-", "ps-management"],
+    ["ConvertTo-Json", "ps-utility"],
+    ["Invoke-Sqlcmd", "ps-sqlserver"],
+    ["Invoke-ScriptAnalyzer", "ps-psscriptanalyzer"],
+  ],
+  javascript: [
+    ["fs.", "node-fs"],
+    ["path.", "node-path"],
+    ["express.", "express"],
+    ["axios.", "axios"],
+    ["React.", "react"],
+    ["_.", "lodash"],
+    ["z.", "zod"],
+  ],
+  typescript: [
+    ["fs.", "node-fs"],
+    ["path.", "node-path"],
+    ["express.", "express"],
+    ["axios.", "axios"],
+    ["React.", "react"],
+    ["_.", "lodash"],
+    ["z.", "zod"],
+  ],
+  php: [
+    ["GuzzleHttp\\", "guzzle"],
+    ["Monolog\\", "monolog"],
+    ["Illuminate\\", "illuminate-support"],
+    ["Symfony\\Component\\Console", "symfony-console"],
+  ],
   python: [
     ["numpy.", "numpy"],
     ["np.", "numpy"],
@@ -2161,6 +3344,48 @@ export const LIBRARY_CALL_HINTS: Partial<
 
 /** Variables commonly used as library receivers in method calls. */
 export const LIBRARY_RECEIVER_HINTS: Partial<Record<LanguageId, Record<string, string>>> = {
+  ruby: {
+    JSON: "ruby-json",
+    YAML: "ruby-yaml",
+    CSV: "ruby-csv",
+    Net: "ruby-nethttp",
+    Logger: "ruby-logger",
+    Set: "ruby-set",
+    SecureRandom: "ruby-securerandom",
+  },
+  dart: {
+    json: "dart-convert",
+    math: "dart-math",
+    http: "dart-http",
+    p: "dart-path",
+    File: "dart-io",
+    Directory: "dart-io",
+  },
+  powershell: {
+    $env: "ps-utility",
+  },
+  javascript: {
+    fs: "node-fs",
+    path: "node-path",
+    express: "express",
+    axios: "axios",
+    React: "react",
+    _: "lodash",
+    z: "zod",
+  },
+  typescript: {
+    fs: "node-fs",
+    path: "node-path",
+    express: "express",
+    axios: "axios",
+    React: "react",
+    _: "lodash",
+    z: "zod",
+  },
+  php: {
+    $client: "guzzle",
+    $logger: "monolog",
+  },
   python: {
     np: "numpy",
     numpy: "numpy",

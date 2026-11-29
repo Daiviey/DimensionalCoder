@@ -6,7 +6,7 @@ import {
 } from "./base";
 import type { BlueprintEdge, BlueprintNode, LanguageId, PortType } from "../model/types";
 
-interface Cfg {
+export interface Cfg {
   id: LanguageId;
   label: string;
   indentUnit: string;
@@ -19,8 +19,25 @@ interface Cfg {
   /** Package that printing pulls in, for targets with strict imports. */
   printImport?: string;
   stmtDeclare: (name: string, v: string, t: PortType, element?: PortType) => string;
+  /** How a name is read. Defaults to the bare identifier (C-like targets). */
+  varRef?: (name: string) => string;
+  /** Assignment, for targets whose statement shape is not `name = value;`. */
+  stmtAssign?: (name: string, v: string) => string;
+  /** Compound assignment, for targets with their own append or sigil rules. */
+  stmtAugment?: (name: string, op: string, v: string) => string;
   stmtPrint: (v: string, t: PortType) => string;
+  /** Comment syntax; defaults to `// text`. */
+  stmtComment?: (text: string) => string;
+  /** `return`, for targets that spell it differently or omit the semicolon. */
+  stmtReturn?: (v: string) => string;
+  stmtBreak?: string;
+  stmtContinue?: string;
+  /** Boolean literal, for targets such as PowerShell's `$true`. */
+  litBool?: (raw: string) => string;
+  /** What a block writes when it would otherwise be empty. */
+  emptyBlock?: string;
   ifHeader: (c: string, hasElse: boolean) => string;
+  elseHeader?: string;
   whileHeader: (c: string) => string;
   /** `for (const x of xs)` and its equivalents; null when there is no for-each. */
   forEachHeader?: (target: string, iterable: string, element?: PortType) => string | null;
@@ -31,6 +48,11 @@ interface Cfg {
   rawForEach?: (header: string) => string;
   /** `for i in range(a, b, step)` as this target's counted loop. */
   countedHeader?: (name: string, from: string, to: string, step: string) => string;
+  /**
+   * Whether a function needs a return on the path that falls off its end.
+   * JavaScript returns undefined there, exactly like Python's None.
+   */
+  fallThroughReturn?: boolean;
   funcHeader: (name: string, ret: PortType | "void", params: string) => string;
   /** Map a studio type onto a concrete parameter type. */
   paramType: (t: PortType) => string;
@@ -51,6 +73,8 @@ interface Cfg {
    * whose lists and maps write differently can tell them apart.
    */
   setItem?: (container: string, index: string, value: string, type: PortType) => string;
+  /** `obj.field = value`, for targets that write through an index instead. */
+  setProp?: (object: string, name: string, value: string) => string;
   /** `try {`, or null for targets without exceptions. */
   tryHeader: string | null;
   /** `} catch (…) {`, including the block close. */
@@ -87,6 +111,20 @@ const IMPORT_DIRECTIVES: Record<string, string[]> = {
   go: ["import", "package"],
   rust: ["use", "extern"],
   java: ["import", "package"],
+  javascript: ["import", "export", "const", "require", "//"],
+  typescript: ["import", "export", "const", "require", "//"],
+  php: ["use ", "require", "include", "//", "#"],
+  css: ["@import", "/*"],
+  ruby: ["require", "#"],
+  dart: ["import", "export", "//"],
+  powershell: ["Import-Module", "using ", "#"],
+  swift: ["import", "//"],
+  pascal: ["uses "],
+  c: ["#include", "//"],
+  cilk: ["#include", "//"],
+  lisp: ["(", ";"],
+  // Julia loads modules with `using` or `import`; `#` starts a comment line.
+  julia: ["using ", "import ", "#"],
 };
 
 const goType = (t: PortType | "void"): string =>
@@ -113,11 +151,58 @@ const rustType = (t: PortType | "void"): string =>
           ? "std::collections::HashMap<String, String>"
           : "i64";
 
-class CLikeGenerator extends BaseGenerator {
+/**
+ * Native case statements. C-like targets fall through, so each branch closes
+ * with `break;`; Go and Swift do not fall through, and PowerShell's arms are
+ * `value { ... }` blocks that do fall through until told to break.
+ */
+const SWITCH_SYNTAX: Partial<
+  Record<
+    LanguageId,
+    {
+      header: (value: string) => string;
+      caseLabel: (value: string) => string;
+      defaultLabel: string;
+      close: string;
+      breakStatement: string;
+    }
+  >
+> = {};
+for (const id of ["c", "cpp", "csharp", "java", "javascript", "typescript", "dart"] as LanguageId[]) {
+  SWITCH_SYNTAX[id] = {
+    header: (value) => `switch (${value}) {`,
+    caseLabel: (value) => `case ${value}:`,
+    defaultLabel: "default:",
+    close: "}",
+    breakStatement: "break;",
+  };
+}
+for (const id of ["go", "swift"] as LanguageId[]) {
+  SWITCH_SYNTAX[id] = {
+    header: (value) => `switch ${value} {`,
+    caseLabel: (value) => `case ${value}:`,
+    defaultLabel: "default:",
+    close: "}",
+    breakStatement: "",
+  };
+}
+SWITCH_SYNTAX.powershell = {
+  header: (value) => `switch (${value}) {`,
+  caseLabel: (value) => `${value} {`,
+  defaultLabel: "default {",
+  close: "}",
+  breakStatement: "break",
+};
+
+export class CLikeGenerator extends BaseGenerator {
   id: LanguageId;
   label: string;
   protected indentUnit: string;
   private cfg: Cfg;
+
+  protected override switchSyntax() {
+    return SWITCH_SYNTAX[this.id] ?? null;
+  }
 
   constructor(nodes: BlueprintNode[], edges: BlueprintEdge[], cfg: Cfg) {
     super(nodes, edges);
@@ -129,6 +214,10 @@ class CLikeGenerator extends BaseGenerator {
 
   protected get defaultReturnWhenReturned(): boolean {
     return this.cfg.defaultReturnWhenReturned === true;
+  }
+
+  protected fallThroughReturn(): boolean {
+    return this.cfg.fallThroughReturn !== false;
   }
 
   protected litNumber(raw: string) {
@@ -146,6 +235,7 @@ class CLikeGenerator extends BaseGenerator {
     return this.cfg.litString(raw);
   }
   protected litBool(raw: string) {
+    if (this.cfg.litBool) return this.cfg.litBool(raw);
     return raw.trim().toLowerCase() === "true" ? "true" : "false";
   }
   protected litList(raw: string) {
@@ -208,6 +298,7 @@ class CLikeGenerator extends BaseGenerator {
     return `${container}[${index}] = ${value}${this.cfg.semi}`;
   }
   protected stmtSetProp(object: string, name: string, value: string) {
+    if (this.cfg.setProp) return this.cfg.setProp(object, this.identifier(name), value);
     return `${object}.${this.identifier(name)} = ${value}${this.cfg.semi}`;
   }
   protected tryHeader() {
@@ -414,10 +505,10 @@ class CLikeGenerator extends BaseGenerator {
     return `${value}${this.cfg.semi}`;
   }
   protected stmtBreak() {
-    return `break${this.cfg.semi}`;
+    return this.cfg.stmtBreak ?? `break${this.cfg.semi}`;
   }
   protected stmtContinue() {
-    return `continue${this.cfg.semi}`;
+    return this.cfg.stmtContinue ?? `continue${this.cfg.semi}`;
   }
   protected lengthExpr(arg: string, type: PortType) {
     return this.cfg.lengthExpr(arg, type);
@@ -426,23 +517,30 @@ class CLikeGenerator extends BaseGenerator {
     return this.cfg.concatExpr(a, b);
   }
   protected varRef(name: string) {
-    return this.identifier(name);
+    return this.cfg.varRef ? this.cfg.varRef(this.identifier(name)) : this.identifier(name);
   }
 
   protected stmtDeclare(name: string, v: string, t: PortType, element?: PortType) {
     return this.cfg.stmtDeclare(this.identifier(name), v, t, element);
   }
   protected stmtAssign(name: string, v: string) {
+    if (this.cfg.stmtAssign) return this.cfg.stmtAssign(this.identifier(name), v);
     return `${this.identifier(name)} = ${v}${this.cfg.semi}`;
+  }
+  protected stmtAugment(name: string, op: string, v: string) {
+    if (this.cfg.stmtAugment) return this.cfg.stmtAugment(this.identifier(name), op, v);
+    return `${this.identifier(name)} ${op}= ${v}${this.cfg.semi}`;
   }
   protected stmtPrint(v: string, t: PortType) {
     if (this.cfg.printImport) this.imports.add(this.cfg.printImport);
     return this.cfg.stmtPrint(v, t);
   }
   protected stmtComment(text: string) {
+    if (this.cfg.stmtComment) return this.cfg.stmtComment(text);
     return `// ${text.replace(/\n/g, "\n// ")}`;
   }
   protected stmtReturn(v: string) {
+    if (this.cfg.stmtReturn) return this.cfg.stmtReturn(v);
     return v ? `return ${v}${this.cfg.semi}` : `return${this.cfg.semi}`;
   }
   protected stmtDefaultReturn(type: PortType) {
@@ -451,9 +549,6 @@ class CLikeGenerator extends BaseGenerator {
 
   protected ifHeader(c: string, hasElse: boolean) {
     return this.cfg.ifHeader(c, hasElse);
-  }
-  protected elseHeader() {
-    return "} else {";
   }
   protected whileHeader(c: string) {
     return this.cfg.whileHeader(c);
@@ -492,8 +587,14 @@ class CLikeGenerator extends BaseGenerator {
       .join(", ");
     return this.cfg.funcHeader(this.identifier(name), ret, args);
   }
+  protected elseHeader() {
+    return this.cfg.elseHeader ?? "} else {";
+  }
   protected closeBlock() {
     return this.cfg.closeBlock;
+  }
+  protected emptyBlockStatement() {
+    return this.cfg.emptyBlock ?? "";
   }
   protected wrap(main: string[], funcs: string[]) {
     return this.cfg.wrap(main, funcs, {
@@ -528,6 +629,49 @@ const asText = (entry: ObjectEntry, convert: (value: string) => string) =>
   entry.type === "string" || entry.type === "any" ? entry.value : convert(entry.value);
 
 /** Expression-form helpers so list and string operations stay side-effect free. */
+/**
+ * Text helpers: split, join, repeat, a character code and one line of input.
+ * They ship with the C++ wrapper because the target has no library call that
+ * returns a container of text, and a header-only helper keeps the file movable.
+ */
+const CPP_TEXT_HELPERS = [
+  "// ---- text helpers: split, join, repeat and character codes ----",
+  "inline std::string studio_repeat(const std::string& text, long long times) {",
+  "    std::string out;",
+  "    for (long long i = 0; i < times; i += 1) out += text;",
+  "    return out;",
+  "}",
+  "inline std::string studio_read_line() {",
+  "    std::string line;",
+  "    std::getline(std::cin, line);",
+  "    return line;",
+  "}",
+  "inline std::vector<std::string> studio_split(const std::string& text, const std::string& sep) {",
+  "    std::vector<std::string> out;",
+  "    if (sep.empty()) { out.push_back(text); return out; }",
+  "    size_t at = 0;",
+  "    while (true) {",
+  "        const size_t found = text.find(sep, at);",
+  "        if (found == std::string::npos) { out.push_back(text.substr(at)); break; }",
+  "        out.push_back(text.substr(at, found - at));",
+  "        at = found + sep.size();",
+  "    }",
+  "    return out;",
+  "}",
+  "inline std::string studio_join(const std::vector<std::string>& items, const std::string& sep) {",
+  "    std::string out;",
+  "    for (size_t i = 0; i < items.size(); i += 1) {",
+  "        if (i) out += sep;",
+  "        out += items[i];",
+  "    }",
+  "    return out;",
+  "}",
+  "inline long long studio_char_code(const std::string& text, long long index) {",
+  "    if (index < 0 || index >= static_cast<long long>(text.size())) return 0;",
+  "    return static_cast<unsigned char>(text[static_cast<size_t>(index)]);",
+  "}",
+];
+
 const CPP_HELPERS = [
   "// ---- studio runtime helpers (list and string operations) ----",
   "inline std::string studio_item(const std::string& value) {",
@@ -639,6 +783,16 @@ const CPP_HELPERS = [
   "};",
 ];
 
+/** C# has no repeat call that keeps a text argument, so the loop is written once. */
+const CS_TEXT_HELPERS = [
+  "// ---- text helpers: repeat ----",
+  "static string StudioRepeat(string text, long times) {",
+  '    var out_ = "";',
+  "    for (long i = 0; i < times; i += 1) out_ += text;",
+  "    return out_;",
+  "}",
+];
+
 const CS_HELPERS = [
   "static List<int> StudioAppend(List<int> v, int value) { var copy = new List<int>(v); copy.Add(value); return copy; }",
   "static List<int> StudioSort(List<int> v) { var copy = new List<int>(v); copy.Sort(); return copy; }",
@@ -648,6 +802,19 @@ const CS_HELPERS = [
   "static long StudioToLong(string s) { long n; return long.TryParse(s.Trim(), out n) ? n : 0; }",
   'static string StudioMapText(Dictionary<string, string> m) { var parts = new List<string>(); foreach (var entry in m) parts.Add(entry.Key + "=" + entry.Value); return "{" + string.Join(", ", parts) + "}"; }',
   'static string StudioList<T>(List<T> v) { var parts = new List<string>(); foreach (var item in v) parts.Add(item is string s ? "\'" + s + "\'" : (item is null ? "null" : item.ToString())); return "[" + string.Join(", ", parts) + "]"; }',
+];
+
+/**
+ * Go reads a line through a buffered reader. The helper is included only when
+ * an input node asked for it, so a program without input keeps its imports.
+ */
+const GO_READ_HELPER = [
+  "func studioReadLine() string {",
+  "    reader := bufio.NewReader(os.Stdin)",
+  "    line, _ := reader.ReadString('\\n')",
+  "    return strings.TrimSpace(line)",
+  "}",
+  "",
 ];
 
 const GO_HELPERS = [
@@ -753,6 +920,24 @@ const javaListItems = (raw: string) =>
     .filter(Boolean)
     .map((s) => (/^-?\d+$/.test(s) ? `${s}L` : s))
     .join(", ");
+
+/**
+ * Java 8 has no `String.repeat`, and a fresh Scanner per read would swallow
+ * buffered input, so both live in the runtime class as one shared helper.
+ */
+const JAVA_TEXT_HELPERS = [
+  "// ---- text helpers: repeat and standard input ----",
+  "static String studioRepeat(String text, long times) {",
+  "    StringBuilder out = new StringBuilder();",
+  "    for (long i = 0; i < times; i += 1) out.append(text);",
+  "    return out.toString();",
+  "}",
+  "static Scanner STUDIO_INPUT = null;",
+  "static String studioReadLine() {",
+  "    if (STUDIO_INPUT == null) STUDIO_INPUT = new Scanner(System.in);",
+  '    return STUDIO_INPUT.hasNextLine() ? STUDIO_INPUT.nextLine() : "";',
+  "}",
+];
 
 const JAVA_HELPERS = [
   "static List<Long> studioAppend(List<Long> v, long value) { List<Long> copy = new ArrayList<>(v); copy.add(value); return copy; }",
@@ -889,6 +1074,8 @@ export const makeJava = (n: BlueprintNode[], e: BlueprintEdge[]) =>
           "",
           "class StudioRuntime {",
           ...indent(JAVA_HELPERS, "    "),
+        ...indent(JAVA_TEXT_HELPERS, "    "),
+          ...indent(JAVA_TEXT_HELPERS, "    "),
           "}",
           "",
         ].join("\n");
@@ -897,6 +1084,7 @@ export const makeJava = (n: BlueprintNode[], e: BlueprintEdge[]) =>
         ...header,
         "public class Main {",
         ...indent(JAVA_HELPERS, "    "),
+        ...indent(JAVA_TEXT_HELPERS, "    "),
         "",
         ...(funcs.length ? [...indent(funcs, "    "), ""] : []),
         "    public static void main(String[] args) {",
@@ -1018,6 +1206,7 @@ export const makeCpp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
         "using namespace std;",
         "",
         ...CPP_HELPERS,
+        ...CPP_TEXT_HELPERS,
         "",
         "",
         ...(funcs.length ? [...funcs, ""] : []),
@@ -1111,6 +1300,8 @@ export const makeCSharp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
           "",
           "static class StudioRuntime {",
           ...indent(CS_HELPERS, "    "),
+        ...indent(CS_TEXT_HELPERS, "    "),
+          ...indent(CS_TEXT_HELPERS, "    "),
           "}",
           "",
         ].join("\n");
@@ -1119,6 +1310,7 @@ export const makeCSharp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
         ...header,
         "class Program {",
         ...indent(CS_HELPERS, "    "),
+        ...indent(CS_TEXT_HELPERS, "    "),
         "",
         ...indent(funcs, "    "),
         "    static void Main() {",
@@ -1200,6 +1392,7 @@ export const makeGo = (n: BlueprintNode[], e: BlueprintEdge[]) =>
       const helpers = [
         ...GO_HELPERS,
         ...(info.imports.has("sort") ? GO_SORT_HELPER : []),
+        ...(info.imports.has("bufio") ? GO_READ_HELPER : []),
       ];
       return [
         "package main",

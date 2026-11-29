@@ -1,5 +1,7 @@
 import type { FieldDef, LanguageId, PortDef, PortType } from "./types";
 import { attachScriptTargets } from "./scriptBuiltins";
+import { attachWebTargets } from "./webBuiltins";
+import { attachScriptingTargets } from "./scriptingBuiltins";
 
 /**
  * A standard-library style operation exposed as a node.
@@ -53,6 +55,12 @@ export interface BuiltinSpec {
    * arguments and most code passes fewer.
    */
   requiredParams?: number;
+  /**
+   * Element type of the list this operation returns. Split Text produces text,
+   * so a typed target declares `List<String>` rather than an integer list, and
+   * a For Each over the result binds a String.
+   */
+  outputElement?: PortType;
 }
 
 const num = (id: string, label: string): PortDef => ({ id, label, type: "number" });
@@ -1343,6 +1351,309 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
       sql: ([a, b]) => `((${a}) || (${b}))`,
     },
   },
+
+  // ---------------- Text, split apart and put back ----------------
+  // These are the operations every real text task needs and the first catalog
+  // lacked: a program can now read a line, cut it into fields, count them and
+  // join them again. Each one is offered only where the target has a spelling
+  // for it, so the palette never shows a node that would only warn.
+  {
+    id: "str.split",
+    label: "Split Text",
+    domain: "Strings",
+    group: "Build",
+    summary: "Cut text into a list at every separator.",
+    description:
+      "Cuts Text wherever Separator appears and returns the pieces as a list of text, the way a spreadsheet splits a CSV row. The separator is matched literally by this catalog's emitters and must not be empty; a text with no separator becomes a one-item list. Pair it with List Length to count fields, Get Item to pick one, or Join Text to write them back with a different separator.",
+    params: [text("s", "Text"), text("sep", "Separator")],
+    output: listOut("Items"),
+    outputElement: "string",
+    api: {
+      python: "s.split(sep)",
+      cpp: "studio_split(s, sep)",
+      csharp: "s.Split(new[] { sep }, StringSplitOptions.None)",
+      go: "strings.Split(s, sep)",
+      rust: "s.split(sep).collect::<Vec<String>>()",
+      java: "Arrays.asList(s.split(sep))",
+    },
+    emit: {
+      python: ([s, sep]) => `${s}.split(${sep})`,
+      cpp: ([s, sep]) => `studio_split(${s}, ${sep})`,
+      csharp: ([s, sep]) =>
+        `new List<string>(${s}.Split(new[] { ${sep} }, StringSplitOptions.None))`,
+      go: ([s, sep], ctx) => {
+        ctx.use("strings");
+        return `strings.Split(${s}, ${sep})`;
+      },
+      rust: ([s, sep]) =>
+        `(${s}).split((${sep}).as_str()).map(|part| part.to_string()).collect::<Vec<String>>()`,
+      java: ([s, sep]) => `new ArrayList<>(Arrays.asList((${s}).split(${sep})))`,
+    },
+  },
+  {
+    id: "str.join",
+    label: "Join Text",
+    domain: "Strings",
+    group: "Build",
+    summary: "Write a list of text as one string.",
+    description:
+      "Puts a list of text back together, placing Separator between neighbours: `[\"a\", \"b\"]` joined with `-` is `a-b`. This is the inverse of Split Text and the usual last step before printing a row, a path or a comma-separated report. The list must hold text, not numbers; convert with To Text first.",
+    params: [list("list", "Items"), text("sep", "Separator")],
+    output: stringOut("Text"),
+    api: {
+      python: "sep.join(items)",
+      cpp: "studio_join(items, sep)",
+      csharp: "string.Join(sep, items)",
+      go: "strings.Join(items, sep)",
+      rust: "items.join(sep)",
+      java: "String.join(sep, items)",
+    },
+    emit: {
+      python: ([l, sep]) => `${sep}.join(${l})`,
+      cpp: ([l, sep]) => `studio_join(${l}, ${sep})`,
+      csharp: ([l, sep]) => `string.Join(${sep}, ${l})`,
+      go: ([l, sep], ctx) => {
+        ctx.use("strings");
+        return `strings.Join(${l}, ${sep})`;
+      },
+      rust: ([l, sep]) => `(${l}).join((${sep}).as_str())`,
+      java: ([l, sep]) => `String.join(${sep}, ${l})`,
+    },
+  },
+  {
+    id: "str.repeat",
+    label: "Repeat Text",
+    domain: "Strings",
+    group: "Build",
+    summary: "Write the same text several times.",
+    description:
+      "Returns Text written Times times in a row: `-` repeated twelve times is a divider. A count of zero or less produces an empty string, so a loop-free pattern is safe to build from a computed count.",
+    params: [text("s", "Text"), num("n", "Times")],
+    output: stringOut(),
+    api: {
+      python: "s * n",
+      cpp: "studio_repeat(s, n)",
+      csharp: "StudioRepeat(s, n)",
+      go: "strings.Repeat(s, int(n))",
+      rust: "s.repeat(n as usize)",
+      java: "studioRepeat(s, n)",
+    },
+    emit: {
+      python: ([s, n]) => `(${s} * ${n})`,
+      cpp: ([s, n]) => `studio_repeat(${s}, ${n})`,
+      csharp: ([s, n]) => `StudioRepeat(${s}, ${n})`,
+      go: ([s, n], ctx) => {
+        ctx.use("strings");
+        return `strings.Repeat(${s}, int(${n}))`;
+      },
+      rust: ([s, n]) => `(${s}).repeat(${n} as usize)`,
+      java: ([s, n]) => `studioRepeat(${s}, ${n})`,
+    },
+  },
+  {
+    id: "str.charCode",
+    label: "Character Code",
+    domain: "Strings",
+    group: "Access",
+    summary: "The numeric code of one character.",
+    description:
+      "Returns the code point of the character at Index as a whole number: `A` is 65 in every target here, because they all agree on ASCII. Use it to classify input, to shift letters in a cipher, or to compare characters as numbers. Out-of-range indices read as 0 instead of failing.",
+    params: [text("s", "Text"), num("i", "Index")],
+    output: numberOut("Code"),
+    api: {
+      python: "ord(s[i])",
+      cpp: "studio_char_code(s, i)",
+      csharp: "(long) s[(int) i]",
+      go: "int64([]rune(s)[i])",
+      rust: "s.chars().nth(i).map(...).unwrap_or(0)",
+      java: "(long) s.charAt((int) i)",
+    },
+    emit: {
+      python: ([s, i]) => `(ord(${s}[${i}]) if 0 <= ${i} < len(${s}) else 0)`,
+      cpp: ([s, i]) =>
+        `studio_char_code(${s}, ${i})`,
+      csharp: ([s, i]) =>
+        `((${i}) >= 0 && (${i}) < (${s}).Length ? (long) (${s})[(int) (${i})] : 0L)`,
+      go: ([s, i]) =>
+        `int64(func() rune { r := []rune(${s}); if ${i} < 0 || int(${i}) >= len(r) { return 0 }; return r[${i}] }())`,
+      rust: ([s, i]) =>
+        `(${s}).chars().nth(${i} as usize).map(|c| c as i64).unwrap_or(0)`,
+      java: ([s, i]) =>
+        `((int) (${i}) >= 0 && (int) (${i}) < (${s}).length() ? (long) (${s}).charAt((int) (${i})) : 0L)`,
+    },
+  },
+
+  // ---------------- Standard input ----------------
+  // ---------------- Lists: insert, remove and order ----------------
+  {
+    id: "list.insert",
+    label: "Insert Item",
+    domain: "Data Structures",
+    group: "Modify",
+    summary: "Return the list with one item inserted at an index.",
+    description:
+      "Produces a new list with Value placed at Index, moving everything from that position one step right. Index 0 puts the item first and an index at the list's length appends it, which is the same rule Python's `list.insert` and JavaScript's `splice` follow. The source list is left unchanged.",
+    params: [list("list", "List"), num("i", "Index"), num("value", "Value")],
+    output: listOut("List"),
+    api: {
+      python: "list[:i] + [value] + list[i:]",
+      rust: "{ let mut t = list.clone(); t.insert(i as usize, value); t }",
+    },
+    emit: {
+      python: ([l, i, v]) => `(${l}[:${i}] + [${v}] + ${l}[${i}:])`,
+      rust: ([l, i, v]) =>
+        `{ let mut __l = (${l}).clone(); let __at = (${i} as usize).min(__l.len()); __l.insert(__at, ${v}); __l }`,
+    },
+  },
+  {
+    id: "list.remove",
+    label: "Remove Item",
+    domain: "Data Structures",
+    group: "Modify",
+    summary: "Return the list without the item at an index.",
+    description:
+      "Produces a new list with the item at Index taken out and everything after it moved one step left. An index outside the list changes nothing instead of failing, which keeps a loop that removes while it counts safe.",
+    params: [list("list", "List"), num("i", "Index")],
+    output: listOut("List"),
+    api: {
+      python: "list[:i] + list[i + 1:]",
+      rust: "{ let mut t = list.clone(); t.remove(i as usize); t }",
+    },
+    emit: {
+      python: ([l, i]) => `(${l}[:${i}] + ${l}[${i} + 1:])`,
+      rust: ([l, i]) =>
+        `{ let mut __l = (${l}).clone(); if (${i} as usize) < __l.len() { __l.remove(${i} as usize); } __l }`,
+    },
+  },
+  {
+    id: "list.sortDescending",
+    label: "Sort Descending",
+    domain: "Data Structures",
+    group: "Order",
+    summary: "Return the list sorted from largest to smallest.",
+    description:
+      "The reverse of Sort: the largest item comes first. Sort plus Reverse gives the same list in two steps; this node says the intent once, which is what a leaderboard or a top-three report needs.",
+    params: [list("list", "List")],
+    output: listOut("List"),
+    api: {
+      python: "sorted(list, reverse=True)",
+      rust: "{ let mut t = list.clone(); t.sort(); t.reverse(); t }",
+    },
+    emit: {
+      python: ([l]) => `sorted(${l}, reverse=True)`,
+      rust: ([l]) => `{ let mut __l = (${l}).clone(); __l.sort(); __l.reverse(); __l }`,
+    },
+  },
+
+  // ---------------- Time ----------------
+  {
+    id: "time.now",
+    label: "Now",
+    domain: "Values",
+    group: "Time",
+    summary: "Milliseconds since 1 January 1970.",
+    description:
+      "Returns the current time as a whole number of milliseconds since the Unix epoch, the value every target's clock can produce without a date library. Subtract two readings to measure how long a step took: elapsed = Now - started. The value is not repeatable, so a program that prints it cannot be compared line for line.",
+    params: [],
+    output: numberOut("Milliseconds"),
+    api: {
+      python: "int(time.time() * 1000)",
+      cpp: "system_clock::now().time_since_epoch() in ms",
+      csharp: "DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()",
+      go: "time.Now().UnixMilli()",
+      rust: "SystemTime::now().duration_since(UNIX_EPOCH)",
+      java: "System.currentTimeMillis()",
+      javascript: "Date.now()",
+      php: "(int) (microtime(true) * 1000)",
+      ruby: "(Time.now.to_f * 1000).to_i",
+      dart: "DateTime.now().millisecondsSinceEpoch",
+      powershell: "[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()",
+      swift: "Int64(Date().timeIntervalSince1970 * 1000)",
+      lua: "os.time() * 1000 · whole seconds",
+    },
+    emit: {
+      python: (_args, ctx) => {
+        ctx.use("time");
+        return `int(time.time() * 1000)`;
+      },
+      cpp: () =>
+        `std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()`,
+      csharp: () => `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()`,
+      go: (_args, ctx) => {
+        ctx.use("time");
+        return `time.Now().UnixMilli()`;
+      },
+      rust: () =>
+        `std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)`,
+      java: () => `System.currentTimeMillis()`,
+    },
+  },
+  {
+    id: "io.readline",
+    label: "Read Line",
+    domain: "I/O",
+    group: "Read",
+    summary: "Read one line of text from the keyboard.",
+    description:
+      "Reads a line from standard input and returns it without the line ending, the value Python's `input()` produces. The program waits until the user presses Enter, so a graph that reads must have something to feed it: a terminal, a pipe, or a file redirected into the run. This is the node that makes an interactive exercise possible.",
+    params: [],
+    output: stringOut("Line"),
+    api: {
+      python: "input()",
+      cpp: "std::getline(std::cin, line)",
+      csharp: "Console.ReadLine()",
+      go: "bufio.NewReader(os.Stdin).ReadString('\\n')",
+      rust: "std::io::stdin().read_line(&mut line)",
+      java: "new Scanner(System.in).nextLine()",
+    },
+    emit: {
+      python: () => `input()`,
+      cpp: () => `studio_read_line()`,
+      csharp: () => `(Console.ReadLine() ?? "")`,
+      go: (_args, ctx) => {
+        ctx.use("bufio");
+        ctx.use("os");
+        ctx.use("strings");
+        return `studioReadLine()`;
+      },
+      rust: () =>
+        `{ let mut __line = String::new(); std::io::stdin().read_line(&mut __line).ok(); __line.trim_end().to_string() }`,
+      java: () => `studioReadLine()`,
+    },
+  },
+  {
+    id: "io.readNumber",
+    label: "Read Number",
+    domain: "I/O",
+    group: "Read",
+    summary: "Read one whole number from the keyboard.",
+    description:
+      "Reads a line from standard input and parses it as a whole number, the value Python's `int(input())` produces. A line that is not a number stops a Python program with a ValueError and becomes 0 in the targets that parse leniently, so validate with To Number when the input is not under your control. Read Line plus To Number is the same thing written in two nodes.",
+    params: [],
+    output: numberOut("Number"),
+    api: {
+      python: "int(input())",
+      cpp: "std::stoll(std::getline(std::cin, line))",
+      csharp: "long.Parse(Console.ReadLine())",
+      go: "strconv.Atoi(readLine())",
+      rust: "line.trim().parse::<i64>()",
+      java: "Long.parseLong(new Scanner(System.in).nextLine())",
+    },
+    emit: {
+      python: () => `int(input())`,
+      cpp: () => `studio_to_int(studio_read_line())`,
+      csharp: () => `StudioToLong(Console.ReadLine() ?? "")`,
+      go: (_args, ctx) => {
+        ctx.use("bufio");
+        ctx.use("os");
+        ctx.use("strings");
+        return `studioToInt(studioReadLine())`;
+      },
+      rust: () =>
+        `{ let mut __line = String::new(); std::io::stdin().read_line(&mut __line).ok(); __line.trim().parse::<i64>().unwrap_or(0) }`,
+      java: () => `studioToInt(studioReadLine())`,
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -1520,8 +1831,11 @@ for (const spec of BUILTIN_SPECS) {
 }
 
 // Lua and Perl keep their emitters in one table of their own; attach them here
-// so every consumer still reads the catalog as one list.
+// so every consumer still reads the catalog as one list. The web targets do the
+// same, and TypeScript reuses JavaScript's emitters.
 attachScriptTargets(BUILTIN_SPECS);
+attachWebTargets(BUILTIN_SPECS);
+attachScriptingTargets(BUILTIN_SPECS);
 
 const unknownExtra = [...Object.keys(EXTRA_API), ...Object.keys(EXTRA_EMIT)].filter(
   (id) => !BUILTIN_SPECS.some((spec) => spec.id === id),

@@ -1,17 +1,21 @@
 # DimensionalCoder
 
 **DimensionalCoder** is a desktop, Blueprint-style visual programming studio. You build a program by
-wiring nodes on a canvas, and DimensionalCoder writes the source code for **ten targets** from the
-same graph — and can run it for you.
+wiring nodes on a canvas, and DimensionalCoder writes the source code for **twenty-eight targets** from
+the same graph — and can run most of them for you.
 
 It is a two-way tool:
 
-- **Graph → code.** One canvas, ten outputs: Python, C++17, C# (.NET), Go, Rust, Java (JDK 8+),
-  Lua 5.3+, Perl 5, PostgreSQL PL/pgSQL and Linux x86-64 assembly.
+- **Graph → code.** One canvas, twenty-eight outputs: Python, C++17, C# (.NET), Go, Rust, Java (JDK 8+),
+  JavaScript (Node ES modules), TypeScript, PHP 8, Ruby 3, Dart 3, Swift 5, PowerShell 7, Bash 5,
+  Free Pascal, C11, Cilk, Zig, Lisp, Lua 5.3+, Perl 5, PostgreSQL PL/pgSQL, HLSL (pixel shader), ILE RPG
+  (free-form), Lean 4, Julia 1.x, CSS and Linux x86-64 assembly.
 - **Code → graph.** Open a real Python, C++, C#, Go, Rust, Java or PostgreSQL PL/pgSQL file and
   DimensionalCoder rebuilds it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
   unpacking and library calls included. Anything the canvas cannot model is kept in an editable
-  **Raw Code** node, never silently dropped.
+  **Raw Code** node, never silently dropped. JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell,
+  Bash, Pascal, C, Cilk, HLSL, RPG, Lean, Julia and CSS are output-only for now: they generate code but have no
+  importer.
 
 ---
 
@@ -37,7 +41,7 @@ It is a two-way tool:
 
 | | |
 |---|---|
-| **One graph, ten targets** | Switch the Target dropdown and every node is re-emitted in that language. Node availability follows the target: a node the language cannot express is hidden from the palette and reported if it is already on the canvas. |
+| **One graph, twenty-eight targets** | Switch the Target dropdown and every node is re-emitted in that language. Node availability follows the target: a node the language cannot express is hidden from the palette and reported if it is already on the canvas. |
 | **Real compilers, not templates** | Every generator is hand-written against the target's own runtime rules — `std::vector<int>` and helpers for C++, `List<long>` and `studioMap` for Java, `HashMap<String, String>` for Rust, `jsonb` for SQL, syscall-only assembly. The generated programs are compiled and run during development. |
 | **Faithful importer** | Python is parsed by CPython itself (`ast` + `tokenize`); C-family languages by a token parser that understands declarations, loops, `try`/`catch`, `throw`/`panic` and template types. |
 | **Runs your program** | The **Run** button in the code panel writes the program to a temporary folder, invokes the real toolchain, and shows exit code, stdout and stderr. |
@@ -47,8 +51,8 @@ It is a two-way tool:
 | **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. The **Import** node also has a library catalog: every entry is selectable, the target's own import line is written when it has one, and entries this target cannot import are marked in the picker. Standard libraries plus common packages such as NumPy, pandas, YAML, CSV, Pillow, SQLAlchemy, Flask, fmt, Newtonsoft.Json, Gin, Serde, Jackson, GoogleTest, Cobra, Axum, Gson, LuaSocket, DBI and pgvector, plus audio, MIDI and keyboard input, Bluetooth LE, serial and GPIO hardware, kernel and system calls, binary data and bit flags, statistics, calculus, FFTs, units and 2D/3D physics. External packages are flagged in **Problems** with the install command, including when a qualified call such as `np.mean` or `fmt::format` uses the package without an Import node. |
 | **Watch the logic run** | **Simulate** pulses the nodes and wires in the order the program executes them — If/While/For Each decide their branch from the values on the data wires, loops repeat, called functions are stepped into — at a pace you can follow. Escape stops it, and the canvas is never modified. |
 | **Find, tidy, read** | A search bar above the canvas rings every node whose name, value or type matches, and replaces text across node values; **Organize** lays the graph out from its wires, in execution order, with nothing overlapping; **Preview** shows the whole script beside the canvas, regenerated as you edit. `Ctrl+C`/`X`/`V` copy, cut and paste a selection with its links, `Ctrl+D` duplicates it, and `Ctrl+K` opens a command palette with every action, sample and target. |
-| **Guided starting points** | **Sample** opens 22 ready-made graphs — a first variable, comparisons, loops that count up, down, stop or skip, list and text handling, functions with and without a loop inside, and try/catch — each wired the way the generators expect and each printing something you can check. |
-| **Same output everywhere** | A list prints the way Python prints it, `[1, 2, 3]` and `['red', 'green']`, in Python, C++, C#, Go, Rust, Java, Lua and Perl. Booleans are the one deliberate difference (`True` in Python and C#, `true` in most, `1` in Perl, which has no boolean type). |
+| **Guided starting points** | **Sample** opens 22 building-block graphs — a first variable, comparisons, loops that count up, down, stop or skip, list and text handling, functions with and without a loop inside, and try/catch — plus 146 reference examples and a **full tour for every target** that imports every library that target has and then walks values, decisions, loops, functions, text, collections and errors. Each is wired the way the generators expect and prints something you can check. |
+| **Same output everywhere** | A list prints the way Python prints it, `[1, 2, 3]` and `['red', 'green']`, in every target that has lists: Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Lisp, Lua, Perl and Julia. Booleans are the one deliberate difference (`True` in Python, C# and PHP's formatter; `true` in most; `T`/`NIL` in Lisp; `1` in Perl, Bash and C, which have no boolean type). CSS has no output stream: it writes a theme layer of custom properties instead. |
 
 ---
 
@@ -71,6 +75,24 @@ Optional, only for the languages you want to **Run** (DimensionalCoder detects t
 | Perl | `perl` | Any Perl 5; the numeric helpers use core `POSIX`. |
 | PostgreSQL | `psql` | Needs `DATABASE_URL` (see [Running SQL](#running-sql)). |
 | Assembly | `gcc` | Linux only; the target is Linux x86-64. |
+| JavaScript | `node` | Node 18+; the generated file is an ES module (`main.mjs`). |
+| TypeScript | `tsc` (via `npx`) | Check with `npx tsc --noEmit` next to `main.ts`; the panel does not bundle a compiler. |
+| PHP | `php` | PHP 8.0+; the generated file uses `mixed`, `str_contains` and `array_is_list`. |
+| CSS | — | Nothing to run: the browser applies the stylesheet. |
+| Ruby | `ruby` | Ruby 3; the generated file has no gem dependencies beyond the ones it imports. |
+| Dart | `dart` | Dart 3 SDK; `dart run main.dart`. |
+| PowerShell | `pwsh` | PowerShell 7 (Windows PowerShell 5.1 is not enough). |
+| Bash | `bash` | Bash 5; the generated script is integer-only. |
+| RPG | — | ILE RPG is compiled by IBM i itself or by a cross-compiler, so there is no local toolchain: Run says so, and Check syntax runs a 28-rule review of the generated member and calls it a review, not a compile. |
+| Lean 4 | `lean` | Install with elan (`elan install leanprover/lean4:stable`). Check syntax runs `lean main.lean`, which typechecks; Run runs `lean --run main.lean`, which executes. Both find Lean in `~/.elan/bin` when it is not on PATH. |
+| Swift | `swift` | Swift 5 toolchain; `swift main.swift` runs one file, and Check syntax is `swiftc -typecheck`. |
+| Pascal | `fpc` | Free Pascal; `fpc main.pas`. |
+| C | `cc`, `gcc` or `clang` | C11; the same compiler also assembles the Assembly target's `main.s` on Linux. |
+| Cilk | `gcc` with Cilk Plus | GCC 5–7 with `-fcilkplus`, or Intel's compiler; modern GCC dropped the flag, so the file is ordinary C apart from `cilk_for`. |
+| Zig | `zig` | Zig 0.11+; `zig run main.zig`, and Check syntax is `zig ast-check`. |
+| Lisp | `sbcl` | Steel Bank Common Lisp; `sbcl --script main.lisp`. |
+| Julia | `julia` | Julia 1.x; `julia main.jl`, and Check syntax parses the file with `Meta.parseall`. |
+| HLSL | `fxc` | Ships with the Windows SDK; Check syntax compiles `ps_5_0`. A shader has no program to run. |
 
 The code panel's **Run** button explains exactly what is missing when a toolchain is not found.
 
@@ -88,7 +110,7 @@ npm start            # build, then open the desktop window (Electron)
 Build a distributable/portable app:
 
 ```bash
-npm run build        # typecheck + production bundle into dist/
+npm run build        # all checks, typecheck, production bundle into dist/
 npm run build:exe    # portable Windows executable in release/DimensionalCoder.exe
 ```
 
@@ -123,6 +145,23 @@ another target, and is a single undo step. The menu scrolls; between them the pr
 - **Data and text** — List and its length, Average of a list, Sort and reverse a list, Text list and its
   length, Build text in a loop, Walk a list.
 - **Functions** — Function with parameters, Function with a loop inside.
+- **Reference examples** — 146 small, standalone graphs in the menu under *Examples*, so a reader can
+  open just the piece they need instead of scrolling a whole tour: `values`, `decisions`, `loops`,
+  `functions` and `text` for every statement target, `text-tools` for the targets with a string library,
+  `switching` where a Switch node exists, and `values`/`decisions`/`loops` for HLSL. CSS, SQL and
+  Assembly have no statement model these fit, so they ship the structural tour only. The long tours
+  stay as the guided overview.
+- **Language tours** — one long graph for each of the 28 targets (Python, C++, C#, Go, Rust, Java,
+  JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell, Bash, Pascal, C, Cilk, Zig, Lisp, Lua,
+  Perl, SQL, HLSL, RPG, Lean, Julia, a stylesheet tour for CSS and an assembly tour), in the menu after
+  the building blocks. Loading a tour also switches the Target. Each one starts with an Import node for
+  every library in the catalog that target can use — Python 49, C++ 45, C# 47, Go 47, Rust 51, Java 48,
+  JavaScript and TypeScript 30 each, PHP 15, Ruby 12, Dart 10, PowerShell 8, Bash 1, Swift 4, Pascal 4,
+  C 5, Cilk 6, Zig 2, Lisp 2, Lua 28, Perl 35, SQL 4, CSS 4, Julia 12, and none for HLSL, RPG, Lean or
+  Assembly (those targets have no Import node or no catalog line) — then walks arithmetic, decisions at
+  three depths, `while`/`continue`/`break`, nested loops, functions with a loop inside, text, lists and
+  try/catch, with a teaching note per package and per group. Problem warnings for the external packages
+  name their install commands.
 
 **Search bar.** Above the canvas: every word you type must appear in a node's name, one of the values
 it holds, or its type. Matching nodes get a yellow ring and the bar counts them; nothing in the graph
@@ -156,7 +195,7 @@ only to a flow pin, and a value pin only to a value pin. Each input accepts one 
 one replaces it. Value links cannot form a loop. Hover any node for its description, which ends with
 the code shape that node writes in the selected target.
 
-**Code panel (Generate Code).** Tabs for all ten targets, with warnings per target, plus Copy,
+**Code panel (Generate Code).** Tabs for all twenty-eight targets, with warnings per target, plus Copy,
 Save file, Export all, and **Run**.
 
 **Code editor (Code).** A panel beside the canvas, shaped like **Preview** but the other way round:
@@ -164,8 +203,10 @@ type the program yourself and press **Refresh graph** (or `Ctrl+Enter`). The sam
 runs, the canvas is replaced with the graph it describes, and the panel reports the statement and node
 counts plus every construct that became a Raw Code node. **Use graph's code** fills the editor with
 the current graph's output; each target keeps its own draft, so switching Target does not throw away
-your Python while you look at Go. Python, C++, C#, Go, Rust, Java and SQL can be rebuilt; Lua, Perl and
-Assembly are output-only and the panel explains that instead of failing.
+your Python while you look at Go. Python, C++, C#, Go, Rust, Java and SQL can be rebuilt; every other
+target — JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell, Bash, Pascal, C, Cilk, Zig, Lisp,
+Lua, Perl, HLSL, RPG, Lean, Julia, CSS and Assembly — is output-only, and the panel says so instead of
+failing.
 
 **History.** Autosave writes a snapshot into a local version list shortly after every change. The
 panel lists the newest 40 with their time, target and node count: **Restore** replaces the canvas with
@@ -184,10 +225,13 @@ search box opens a replace row that rewrites text in node values, names and comm
 operator and library are left alone — and reports how many matches changed.
 
 **Problems panel.** Structural and generator diagnostics, plus **Check syntax**. The check uses the
-active target's real compiler or parser (`py_compile`, `g++ -fsyntax-only`, `dotnet build`, `go build`,
-`rustc --emit=metadata`, `javac`, Lua `luac -p` (or `loadfile`) or `perl -c`) and reports its output
-without running the program. SQL needs a live PostgreSQL server and assembly needs Linux, so those two explain why they
-were not checked. Clicking a problem centres its node.
+active target's real compiler or parser — `py_compile`, `g++ -fsyntax-only`, `dotnet build`, `go build`,
+`rustc --emit=metadata`, `javac`, `node --check`, `php -l`, `ruby -c`, `dart analyze`, `bash -n`, the
+PowerShell parser, `swiftc -typecheck`, `fpc`, `cc -fsyntax-only`, `zig ast-check`, SBCL's reader,
+`luac -p` (or `loadfile`), `perl -c`, `fxc` for HLSL, `lean main.lean`, Julia's `Meta.parseall` and,
+for RPG, the 28-rule review — and reports its output without running the program. TypeScript and CSS
+have no single-file checker here, SQL needs a live PostgreSQL server and assembly needs Linux, so
+those explain why they were not checked. Clicking a problem centres its node.
 
 **API Docs panel.** The reference for the selected target: language syntax, built-in node operations and
 the library catalog behind the Import node — standard libraries plus specialized packages for application
@@ -212,17 +256,36 @@ graph from the code editor, `F` fit the graph, `Delete` remove the selection, `E
 | Go | `main.go` | `go run main.go` | `int`, `string`, `[]int`, `map[string]string`; `try` is a closure with `defer`/`recover`. |
 | Rust | `main.rs` | `rustc main.rs` | `i64`, `String`, `Vec<i64>`, `HashMap<String, String>`; `try` uses `catch_unwind`. |
 | Java | `Main.java` | `javac Main.java && java Main` | `long`, `String`, `ArrayList<Long>`, `Map<String, String>`; maps write with `put`, lists with `set`. |
+| JavaScript | `main.mjs` | `node main.mjs` (Node 18+) | `number`, `string`, `boolean`, arrays and plain objects; Python's `%` through `studioMod`, list and record printing through `studioShow`. |
+| TypeScript | `main.ts` | `npx tsc main.ts --target es2022 --module es2022 && node main.js` | JavaScript's runtime, with function signatures annotated from the graph's port types. |
+| PHP | `index.php` | `php index.php` (PHP 8.0+) | `int`/`float`/`string`/`bool`, arrays for lists and records; `catch (Throwable $e)`, printing through `dc_show`. |
+| Ruby | `main.rb` | `ruby main.rb` | Integers, floats, strings, arrays, hashes; `begin`/`rescue`/`ensure`, printing through `studio_show`. |
+| Dart | `main.dart` | `dart run main.dart` (Dart 3) | `dynamic` values with `List` and `Map<String, dynamic>`; `studioShow`, `studioMod`. |
+| PowerShell | `main.ps1` | `pwsh main.ps1` (PowerShell 7) | Numbers, strings, `$true`/`$false`, arrays, hashtables; `-eq`-style operators, `StudioShow`, `StudioMod`. |
+| Bash | `main.sh` | `bash main.sh` | Whole numbers, text and whitespace-separated lists; integer-only arithmetic; a Print inside a called function is captured by its command substitution. |
+| Swift | `main.swift` | `swift main.swift` | `Int`, `Double`, `String`, `Bool`, arrays, dictionaries; `do`/`catch` with `StudioError`. |
+| Pascal | `main.pas` | `fpc main.pas` (Free Pascal) | `Double` for numbers, text, `Boolean` and `TStringArray` lists; declarations hoisted into `var`, `try … except` with no exception object. |
+| C | `main.c` | `cc -std=c11 main.c -o main` | `long long`, `const char *`, `int` for booleans and whole-number lists (`studio_list`); no records or exceptions. |
+| Cilk | `main.cilk.c` | `cc -fcilkplus main.cilk.c -o main` | C plus `cilk_for` for a counted loop with step 1. |
+| Zig | `main.zig` | `zig run main.zig` (Zig 0.11+) | `i64`, `[]const u8`, `bool`; `studioMod`, `studioConcat`; no lists, records or exceptions. |
+| Lisp | `main.lisp` | `sbcl --script main.lisp` | Exact numbers, strings, `t`/`nil` and proper lists (`list`, `dolist`); no records or exceptions. |
 | Lua | `main.lua` | `lua main.lua` (Lua 5.3+) | Tables for lists and objects with 1-based list indexes, `pcall` for `try`, `goto` for `continue`, helpers such as `dc_show` and `dc_div`. |
 | Perl | `main.pl` | `perl main.pl` | Scalars, arrays and hashes with sigils taken from the graph's types, `eval`/`die` for `try`/`raise`, `eq`/`ne` for text comparisons, `POSIX` for floor/ceil. |
 | SQL | `main.sql` | `psql -f main.sql` | PL/pgSQL `DO` block; `bigint`, `text`, arrays, `jsonb`; outputs via `RAISE NOTICE`. |
+| HLSL | `main.hlsl` | `fxc -T ps_5_0 -E main main.hlsl` (found in the Windows SDK); Check syntax compiles it, Run has no shader to draw | `float` and `bool` only; one pixel-shader entry (`float4 main(float2 uv : TEXCOORD0) : SV_Target`) that accumulates into `color` and returns it — no Print, lists, records, text, errors or packages. |
+| RPG | `main.rpgle` | IBM i (`CRTBNDRPG`) or an RPGLE cross-compiler; no local compiler here | Free-form `**free` member: `dcl-s` declarations at the top of their scope (program or subprocedure), `dsply` for output, `if`/`dow`/`for` with `endif`/`enddo`/`endfor` and `leave`/`iter`, `dcl-proc` subprocedures with `dcl-pr` prototypes — no lists, records, exceptions, for-each or packages. |
+| Lean 4 | `main.lean` | `lean main.lean` (typecheck) or `lean --run main.lean` (execute) | One `def main : IO Unit := do` block, `let mut` locals, `if … then … else`, `while … do`, `for i in [0:3] do`, pure functions as `Id.run do`; no records, mutable fields, exceptions or context managers. |
+| Julia | `main.jl` | `julia main.jl` (Julia 1.x) | `Int`, `Float64`, `String`, `Bool`, `Vector`, `Dict{String, Any}`; `try`/`catch`/`finally`, and `studio_` helpers that translate the canvas' 0-based positions to Julia's 1-based ones. |
+| CSS | `styles.css` | Nothing to run — link it (`<link rel="stylesheet">`) or `@import` it | A theme layer: Declare writes `--name` in `:root`, Get Variable reads `var(--name)`, and a stylesheet has no statements. |
 | Assembly | `main.s` | `gcc -nostdlib main.s -o main` (Linux) | Integer registers and syscalls only — no strings, lists, objects, exceptions or allocator. |
 
 Details, helper functions and per-language limits: [docs/languages.md](docs/languages.md).
 
 A list literal takes its element type from its own items, so `["red", "green"]` becomes `List<string>`,
 `[]string`, `Vec<String>`, `std::vector<std::string>` or `List<String>` and prints as `['red', 'green']` in
-every target that has lists — Lua and Perl print them through `dc_show`. SQL prints arrays through
-`RAISE NOTICE` in PL/pgSQL's own format, and Assembly has no lists at all.
+every target that has lists — Lua and Perl print them through `dc_show`, C through `studio_print_list`,
+and Pascal, Lisp and Bash hold them in their own list value. SQL prints arrays through
+`RAISE NOTICE` in PL/pgSQL's own format, and Zig and Assembly have no lists at all.
 
 ### Running SQL
 
@@ -238,6 +301,20 @@ export DATABASE_URL=postgresql://postgres:secret@127.0.0.1:5432/studio
 `STUDIO_DATABASE_URL` is accepted as an alternative. Then start DimensionalCoder from that shell so it
 inherits the variable. Without it the Run button explains what to set instead of failing silently.
 
+### Automated app checks
+
+`npm run app:verify -- --check` starts the app on a throwaway profile and drives the same preload bridge
+the buttons use — toolchain detection, Check syntax and Run — asserting the answers and exiting non-zero
+when one is wrong. It needs no exported variables; it sets the one below for its child process. A hung
+app fails the command rather than waiting: the run has a three-minute watchdog (`-- --timeout=<ms>` to
+change it) and an app that exits early is reported as a failure, not as success.
+
+The Run button asks for confirmation before its first execution of generated code, and a script cannot
+answer that dialog. For this check only, the script starts the app with `DIMENSIONAL_CODER_TRUST_RUN=1`,
+which skips the prompt exactly as ticking **Trust code execution for this session** does. It exists for
+automated app checks and nothing else: do not set it for a normal launch, because it removes the warning
+that stands between an untrusted graph or imported file and your account.
+
 ---
 
 ## Importing source code
@@ -250,7 +327,11 @@ inherits the variable. Without it the Run button explains what to set instead of
 | `.cpp` `.cc` `.cxx` `.hpp` `.h` `.cs` `.go` `.rs` `.java` | Built-in token parser with per-language handling for declarations, `try`/`catch`, `throw`/`panic!`, ranges, `do…while`, switch, templates. |
 | `.sql` | PL/pgSQL parser: `DO` blocks, functions, declarations, control flow and exception handlers. Plain `SELECT`/DDL statements are kept as Raw Code and written before the block. |
 | `.lua` `.pl` | Not importable — Lua and Perl are output targets only. |
+| `.js` `.mjs` `.ts` `.php` `.css` | Not importable — the web targets generate code only. Paste the file into a new graph by hand, or start from its language tour. |
+| `.rb` `.dart` `.ps1` `.sh` | Not importable — Ruby, Dart, PowerShell and Bash generate code only. |
 | `.s` | Not importable — assembly is generated output only. |
+| `.hlsl` | Not importable — HLSL is generated output only. |
+| `.swift` `.pas` `.c` `.zig` `.lisp` `.jl` `.rpgle` | Not importable — these targets generate code only. (`.h` is handled by the C-family parser, but a `.c` file is not imported.) |
 
 After an import a report lists every statement that was mapped and every warning, in plain language.
 See [docs/importing.md](docs/importing.md) for the construct-by-construct mapping and the known limits.
@@ -303,21 +384,31 @@ DimensionalCoder/
 │   ├── ast_parser.py       CPython ast + tokenize → JSON (used by the importer)
 │   ├── generate-node-docs.ts  Regenerates docs/nodes.md from the node catalog
 │   ├── codegen-test.ts     Emits a set of graphs for every target (verification harness)
+│   ├── import-test.ts      Imports source files and regenerates code (round-trip harness)
 │   ├── check-libraries.ts  Catalog contract check: imports, install commands and call hints
-│   └── import-test.ts      Imports source files and regenerates code (round-trip harness)
+│   ├── check-presets.ts    Every sample generates cleanly; every tour imports its full catalog
+│   ├── check-generated.ts  Entry points, helper definitions and one tour per target
+│   ├── check-rpg-rules.ts  Exercises all 28 RPG review rules
+│   ├── check-coverage.ts   Per-target coverage matrix and recorded floors
+│   ├── check-programs.ts   Runs each reference example and compares output with Python
+│   ├── check-toolchains.ts Prints which run/check tools this machine has
+│   └── verify-app.cjs      Drives the real Electron preload bridge (detection, check, run)
 ├── src/
-│   ├── model/              Types, registry, built-ins (with the Lua/Perl emitters), library catalog,
-│   │                        store, presets, arrange, search, tooltip snippets, simulation,
-│   │                        save/load, validation, local history and saved graphs
+│   ├── model/              Types, registry, built-ins (with the Lua/Perl/web/julia emitters), library
+│   │                        catalog, store, presets, tours, reference examples, arrange, search,
+│   │                        tooltip snippets, simulation, save/load, validation, change fingerprint,
+│   │                        local history and saved graphs
 │   ├── import/             Tokenizer + CPython importers, AST→graph builder, loop lowering
-│   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), lua, perl, sql
-│   │                        and asm modules
+│   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), web
+│   │                        (JavaScript/TypeScript), php, ruby, dart, powershell, bash, swift,
+│   │                        pascal, c (C and Cilk), zig, lisp, css, lua, perl, sql, hlsl, rpg,
+│   │                        lean, julia and asm modules
 │   ├── components/         Palette, Toolbar, Search bar, Preview panel, Code editor, History,
 │   │                        Command palette, Code panel, Problems, API docs
 │   ├── docs/api.ts         Language/API reference content shown in the Docs panel
 │   ├── nodes/              React Flow node renderers
 │   └── App.tsx             Canvas, import/save wiring, Convert box
-├── docs/                   Architecture, node reference, languages, importing, development,
+├── docs/                   Architecture, node reference, languages, importing, development and
 │                            troubleshooting
 ├── index.html              Renderer entry (title: DimensionalCoder)
 ├── vite.config.ts          Bundler config
@@ -351,13 +442,21 @@ npm run docs:nodes
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Renderer dev server (Vite, `http://localhost:5180`) in a browser. |
-| `npm run build` | `tsc --noEmit` then `vite build` into `dist/`. |
+| `npm run build` | Every check below, then `tsc --noEmit` and `vite build` into `dist/`. |
 | `npm run typecheck` | TypeScript only. |
 | `npm run preview` | Serve the production bundle from `dist/`. |
 | `npm run electron` | Launch Electron against the last build in `dist/`. |
 | `npm run start` | Build, then launch Electron. |
+| `npm run app:verify` | Launch the window against a throwaway profile in a temp folder (deleted on exit), so a check cannot change your graph, autosaves or saved graphs. Extra arguments are passed to Electron. With `-- --check` it instead drives the real IPC bridge (toolchain detection, Check syntax, Run, and a rejected program) and exits non-zero on a wrong answer. |
 | `npm run build:exe` | Build and package `release/DimensionalCoder.exe` (portable, Windows). |
 | `npm run docs:nodes` | Regenerate `docs/nodes.md`. |
+| `npm run check:libraries` | Validate the library catalog: unique ids, import lines, install commands and call hints. |
+| `npm run check:presets` | Every sample generates without warnings, and every tour imports every library its target has. |
+| `npm run check:generated` | Every preset/target program is non-empty, has its target's entry point, defines every `studio*` helper it calls, and each target owns exactly one tour. |
+| `npm run check:rpg-rules` | Run the 28-rule RPG review over every generated member and require each rule to still fire on a sample that breaks it. |
+| `npm run check:coverage` | Print the per-target coverage matrix and fail below the recorded floors (`scripts/coverage-floors.json`). `-- --update` records new floors after a deliberate improvement. |
+| `npm run check:programs` | Generate the reference examples, run them with whatever toolchain is installed, and require the same output Python prints. Targets with no toolchain are skipped, never counted. |
+| `npm run check:toolchains` | Print, per target, which run and check tools this machine actually has. |
 
 ---
 

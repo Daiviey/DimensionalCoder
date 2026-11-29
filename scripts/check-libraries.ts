@@ -35,9 +35,30 @@ const IMPORT_PATTERNS: Record<LanguageId, RegExp> = {
   go: /^import "/,
   rust: /^use /,
   java: /^import /,
+  javascript: /^(import |const .*require\(|\/\/)/,
+  typescript: /^(import |const .*require\(|\/\/)/,
+  php: /^(use |require|include|\/\/|#)/,
+  ruby: /^(require |require_relative |#)/,
+  dart: /^(import |\/\/)/,
+  powershell: /^(Import-Module|using |#)/,
+  bash: /^(source |\. |#)/,
+  swift: /^(import |\/\/)/,
+  pascal: /^(uses |\{\$|program |\/\/)/,
+  c: /^(#include |\/\/)/,
+  cilk: /^(#include |\/\/)/,
+  zig: /^(const |\/\/)/,
+  lisp: /^(;|\(require |\(defparameter )/,
   lua: /^(local .*require\(|-- )/,
   perl: /^(use |#)/,
   sql: /^CREATE EXTENSION /,
+  // HLSL has #include, but a shader imports no package from this catalog.
+  hlsl: /^(#include |\/\/)/,
+  // RPG's only include is `/copy member,record`.
+  rpg: /^(\/copy |\/\/)/,
+  lean: /^(import |-- )/,
+  // Julia loads a module with `using` or `import`; `#` is a comment line.
+  julia: /^(using |import |#)/,
+  css: /^(@import |\/\*)/,
   asm: /^;/,
 };
 
@@ -145,7 +166,16 @@ for (const language of LANGUAGES) {
   if (options.length !== LIBRARIES.length + 1) {
     fail(`${language}: picker has ${options.length} options, expected ${LIBRARIES.length + 1}`);
   }
-  if (language !== "asm" && !librariesFor(language).length) {
+  // Assembly has no import mechanism, a shader imports no package from this
+  // catalog, and RPG/Lean are gated on Import for this target, so all four are
+  // exempt from the "at least one library" rule.
+  if (
+    language !== "asm" &&
+    language !== "hlsl" &&
+    language !== "rpg" &&
+    language !== "lean" &&
+    !librariesFor(language).length
+  ) {
     fail(`${language}: no importable libraries`);
   }
 }

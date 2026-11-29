@@ -332,6 +332,23 @@ export class PerlGenerator extends BaseGenerator {
     return $text;
 }`);
     }
+    if (used.has("str.split")) {
+      // A Perl list is a list, not an array reference, so the helper returns one
+      // in list context; the quoted separator is interpolated before \\Q runs.
+      add(`sub dc_split {
+    my ($text, $sep) = @_;
+    return ($text) if $sep eq "";
+    return split(/\\Q$sep\\E/, $text);
+}`);
+    }
+    if (used.has("io.readline") || used.has("io.readNumber")) {
+      add(`sub dc_read_line {
+    my ($line) = <STDIN>;
+    return "" unless defined $line;
+    chomp $line;
+    return $line;
+}`);
+    }
     if (used.has("list.sum")) {
       add(`sub dc_sum {
     my ($items) = @_;

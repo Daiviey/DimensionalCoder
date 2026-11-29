@@ -102,7 +102,15 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
           { id: H.execOutThen, label: "Then" },
           { id: H.execOutElse, label: "Else" },
         ]
-      : def.kind === "while" || def.kind === "with" || def.kind === "foreach"
+      : def.kind === "switch"
+        ? [
+            { id: H.execOutCase0, label: "Case 1" },
+            { id: H.execOutCase1, label: "Case 2" },
+            { id: H.execOutCase2, label: "Case 3" },
+            { id: H.execOutDefault, label: "Default" },
+            { id: H.execOut, label: "After" },
+          ]
+        : def.kind === "while" || def.kind === "with" || def.kind === "foreach"
         ? [
             { id: H.execOutBody, label: "Body" },
             { id: H.execOut, label: "After" },
@@ -114,7 +122,7 @@ function BlueprintNodeInner({ id, data, selected }: NodeProps<BlueprintNodeType>
               { id: H.execOutFinally, label: "Finally" },
               { id: H.execOut, label: "After" },
             ]
-        : def.isStatement && def.kind !== "return"
+        : def.isStatement && def.kind !== "return" && def.kind !== "exit"
           ? [{ id: H.execOut, label: "" }]
           : [];
 

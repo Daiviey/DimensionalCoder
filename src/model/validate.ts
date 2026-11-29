@@ -358,8 +358,11 @@ export function validateGraph(
 
   // Python, SQL and Assembly simply rebind a name; only the C-like targets reject
   // a second declaration in one scope, so only they get a warning.
+  // `let` throws a SyntaxError when the same name is declared twice in a
+  // scope, so JavaScript and TypeScript join the typed targets here.
   const rejectsRedeclaration = language === "cpp" || language === "csharp" || language === "java" ||
-    language === "go" || language === "rust";
+    language === "go" || language === "rust" || language === "javascript" ||
+    language === "typescript";
   for (const [key, { name, count }] of declarations) {
     if (count > 1) {
       push(

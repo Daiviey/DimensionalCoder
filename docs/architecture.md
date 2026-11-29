@@ -11,7 +11,8 @@ main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, Prev
                      ├─ model/      (types, registry, builtins, languageSyntax, store, history, workspace,
                      │               io, validate, search)
                      ├─ import/     (parse, pythonAst, toGraph, lower, ops)
-                     └─ codegen/    (base + python/clike/sql/asm, index)
+                     └─ codegen/    (base + python/clike/web/php/ruby/dart/powershell/bash/css/lua/
+                                      perl/sql/asm, index)
 ```
 
 ## Layers
@@ -22,7 +23,7 @@ main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, Prev
 |---|---|
 | `types.ts` | `LanguageId`, `PortType`, `NodeKind`, `NodeDefinition`, `GraphNodeData`, handle-name helper `H`, per-language labels/filenames/notes. |
 | `registry.ts` | The catalog: every node definition (id, kind, domain, group, summary, description, pins, defaults, editable fields, supported languages). The palette, validator, docs and converters all read from here. |
-| `builtins.ts` | Standard-library operations (`str.upper`, `list.sort`, `math.pow`, …) with one emitter per target. `registry.ts` turns each spec into a `fn.<id>` node, so palette, codegen and API docs share one source of truth. |
+| `builtins.ts` | Standard-library operations (`str.upper`, `list.sort`, `math.pow`, …) with one emitter per target. `registry.ts` turns each spec into a `fn.<id>` node, so palette, codegen and API docs share one source of truth. The Lua/Perl emitters live in `scriptBuiltins.ts`, the JavaScript/TypeScript/PHP ones in `webBuiltins.ts` and the Ruby/Dart/PowerShell/Bash ones in `scriptingBuiltins.ts`; all attach to the same specs, so there is still one list. |
 | `libraries.ts` | The Import node's library catalog: standard libraries and specialized packages, each with the import line for every target that has one, the install command for third-party packages, and the qualified-call/receiver hints that identify a library used without an Import node. Entries are grouped by domain — standard library, collections, data and science, files and OS, web and network, serialization, testing, CLI, database, runtime, audio, input and MIDI, wireless, hardware, systems, mathematics and physics — and the group only describes where to look, since every entry is listed for every target. The picker lists the whole catalog; `validate.ts` turns any of those uses into a dependency reminder, and `scripts/check-libraries.ts` prints the catalog totals. |
 | `store.ts` | Zustand store: nodes, edges, language, the canvas search text, undo/redo history (100 snapshots), the node clipboard, find-and-replace over node fields, connection rules, node conversion, the preset loader, and `persist` (localStorage key `dimensional-coder`). |
 | `history.ts` | Autosaved graph versions in `localStorage` (`dimensional-coder-history-v1`): a bounded newest-first list, a fingerprint so an unchanged autosave is not stored twice, and restore/delete helpers behind the History panel. |
@@ -32,13 +33,17 @@ main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, Prev
 | `search.ts` | Case-insensitive search over a node's name, the values it holds and its type; the palette-style filter behind the canvas search bar. |
 | `nodeCode.ts` | The code line a node writes, shown at the end of its tooltip: the standard-library API for the selected target, and for structural nodes Python's `code` from the catalog plus a per-target table covering every target (a target that cannot express the node says so in the snippet). Lua and Perl shapes live in `scriptSnippets.ts`, because `end` blocks and `$` sigils have no C-like equivalent. |
 | `languageSyntax.ts` | The canvas-facing syntax for each target: operator labels for the node dropdown and placeholder examples for empty syntax fields. It also holds pristine Raw Code and Import defaults, so a new node starts with a line the selected target can read. |
-| `presets.ts` | The 22 ready-made graphs behind the Sample menu, as plain node data and wires: arithmetic, hello, evenodd, grade, rangecheck, cleantext, ifelse, loop, sumloop, countdown, breakout, skip, table, lists, average, sortlist, words, textbuild, foreach, errors, function and sumfn. `store.loadPreset` gives every node a fresh id; the canvas lays the graph out from its wires once the nodes are measured, so the authored positions are only a starting point. |
+| `examples.ts` | The modular reference examples under the Sample menu: `values`, `decisions`, `loops`, `functions` and `text` for every statement target, plus `text-tools` where a string library exists, `switching` where a Switch node exists and three shader examples for HLSL. Each is built from the same chapter builders, so an example cannot drift from the tour it came from. |
+| `graphKey.ts` | The fingerprint of everything validation and code generation read — node fields, parents and wires — with position, selection and measured size left out. History uses it so moving a node is not stored as a change to the program. |
+| `presets.ts` | The 22 building-block graphs behind the Sample menu, as plain node data and wires: arithmetic, hello, evenodd, grade, rangecheck, cleantext, ifelse, loop, sumloop, countdown, breakout, skip, table, lists, average, sortlist, words, textbuild, foreach, errors, function and sumfn, followed by the language tours from `tours.ts` and the reference examples from `examples.ts`. `store.loadPreset` gives every node a fresh id; the canvas lays the graph out from its wires once the nodes are measured, so the authored positions are only a starting point. |
+| `tours.ts` | The 28 language tours, built by a small `TourBuilder` instead of hand-written node data: one tour per target, each with a teaching note per chapter, a note per library group and an Import node per library `librariesFor(language)` returns. CSS, Bash, Pascal, C and Cilk, Zig, Lisp, HLSL, RPG and Lean have their own small builders, because a stylesheet has no statements, a shader has no output stream and RPG and Lean declare and return in their own way. The chapters are written once because the same nodes generate code for every target; only the library wall differs. A tour carries a `language`, and `loadPreset` switches the Target when one is loaded. |
 | `simulate.ts` | The **Simulate** walk: follows the exec wires in the order the program runs, evaluates the data wires far enough to choose If/While branches and For Each items, repeats loop bodies, enters called functions, and returns the node-and-wire sequence the canvas pulses. It only reads the graph, so a run adds no undo step. |
 | `arrange.ts` | The **Organize** layout: walks the exec wires to sequence the main flow, puts value nodes in columns left of their consumers, gives each function (and its value nodes) its own block, and collects unreachable nodes and Group boxes below. Pure positions, no graph edits; groups move as one box. |
 
 **Node kinds** are the contract between the UI and the generators: `start`, `literal`, `variable`,
-`declare`, `assign`, `setitem`, `binary`, `unary`, `call`, `builtin`, `print`, `comment`, `raw`,
-`expr`, `break`, `continue`, `import`, `if`, `while`, `func`, `return`, `raise`, `try`, `group`.
+`declare`, `assign`, `setitem`, `setprop`, `with`, `foreach`, `binary`, `unary`, `call`, `builtin`,
+`print`, `comment`, `raw`, `expr`, `break`, `continue`, `import`, `if`, `while`, `func`, `return`,
+`raise`, `try`, `switch`, `assert`, `exit`, `group`.
 
 **Handle naming** is shared: exec pins are `execIn`/`execOut`/`execOutThen`/`execOutElse`/
 `execOutBody`/`execOutCatch`/`execOutFinally`; data pins are `in-<portId>` and `out-<portId>`.
@@ -74,8 +79,11 @@ palette and the search bar all take the same path.
    leaves a message naming it.
 6. `wrap(mainLines, funcLines)` assembles the final file for that language.
 
-Language-specific behaviour lives in the subclass: `python.ts`, `sql.ts`, `asm.ts`, and `clike.ts`,
-which is one engine configured per target (C++, C#, Go, Rust, Java) through a `Cfg` object. The base
+Language-specific behaviour lives in the subclass: `python.ts`, `web.ts` (JavaScript and TypeScript),
+`ruby.ts`, `dart.ts`, `powershell.ts`, `swift.ts`, `pascal.ts`, `c.ts` (C and Cilk), `php.ts`,
+`bash.ts`, `css.ts`, `lua.ts`, `perl.ts`, `sql.ts`, `hlsl.ts`, `rpg.ts`, `lean.ts`, `julia.ts`,
+`asm.ts`, and `clike.ts`, which is one engine configured per target (C++, C#, Go, Rust, Java) through
+a `Cfg` object. The base
 class exposes hooks a target overrides when it needs its own shape: `tryHeader`, `catchHeader`,
 `finallyHeader`, `finallyGuard` (C++ scope guard), `tryBlock` (Go `defer`/`recover`, Rust
 `catch_unwind`), `catchAllHeader`, `objectLiteral`, `stmtRaise`, `stmtSetItem`,
@@ -107,6 +115,9 @@ nodes + edges        (layout: ROW 190, BRANCH_DX 360, EXPR_DX 340, main column 6
 - `pythonAst.ts` converts CPython's tree: comprehensions are rewritten into loops, loops are lowered,
   calls map onto studio operations only when the argument count matches the node, and everything else
   is either modelled exactly (dict writes, tuple unpacking, `enumerate`, `with`) or kept as source.
+- `sql.ts` parses PL/pgSQL: the `DO` block, `DECLARE` sections, `CREATE FUNCTION`, control flow,
+  exception handlers and the statements it can model; plain `SELECT`/DDL stays as source and is
+  written before the block.
 - `lower.ts` is the shared loop lowering: counted loops (`for i in range`) and list loops become a
   counter plus a `While`, with the bump placed so `continue` cannot skip it.
 - `ops.ts` maps call names (`strip`, `append`, `sorted`, …) onto built-in ids. Both importers and the
@@ -117,7 +128,8 @@ nodes + edges        (layout: ROW 190, BRANCH_DX 360, EXPR_DX 340, main column 6
 ### 5. Desktop bridge (`electron`)
 
 The renderer is sandboxed (`contextIsolation: true`, `nodeIntegration: false`). `preload.cjs` exposes
-exactly six calls on `window.studio`:
+exactly six functions on `window.studio`, plus an `isDesktop` flag the renderer uses to hide desktop-only
+actions:
 
 | Renderer call | IPC channel | Main-process work |
 |---|---|---|
@@ -134,7 +146,9 @@ exactly six calls on `window.studio`:
 
 Per-language reference entries (core syntax plus one entry per built-in, with native signatures and
 snippets) rendered by `DocsPanel`. It shares the built-in catalog with the generators, so a new
-built-in shows up in the Documentation panel automatically.
+built-in shows up in the Documentation panel automatically. The per-target chapters live in
+`src/docs/extra/` (one module per language family), and `src/docs/libraryNotes.ts` holds the teaching
+note for each library group and package.
 
 ## Data flow at a glance
 

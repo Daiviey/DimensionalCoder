@@ -24,6 +24,11 @@ the current target language can express, grouped by domain. Type in its search b
    length, and Try / catch — each one replaces the canvas and is wired the way the generators expect.
    The graph is tidied and framed as soon as it loads, so no node overlaps another and the whole
    sample is in view. Loading a sample is a single undo step.
+   Below those building blocks, the menu has a **full tour for every target**. A tour also switches the
+   Target and starts with an Import node for every library that target can use, then walks values,
+   decisions, loops, functions, text, collections and errors in order. It is the fastest way to see
+   the whole language and the whole catalog on one canvas; the Problems panel lists the install
+   command for each external package the tour imports.
 2. Notice the two kinds of pins:
    - **White pins** (top/bottom) are *flow*. They decide what runs next.
    - **Coloured pins** (left/right) are *values*. They carry data.
@@ -85,9 +90,12 @@ library — 3D physics has no Go or Java entry, and assembly has no import mecha
 marks the missing combinations instead of guessing an include.
 
 **Checking syntax.** Open **Problems** and press **Check syntax** to compile or parse the generated code
-for the current target without running it. Python, C++, C#, Go, Rust, Java, Lua and Perl use their real
-toolchains when installed. SQL needs a live PostgreSQL server and assembly needs Linux, so the panel says
-when those cannot be checked rather than pretending they passed.
+for the current target without running it. Python, C++, C#, Go, Rust, Java, JavaScript, PHP, Ruby, Dart,
+Bash, PowerShell, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl and Lean use their real toolchain when it
+is installed; HLSL runs a real `fxc` compile, Julia parses the file with `Meta.parseall`, and RPG gets a
+28-rule review that is labelled a review, not a compile. SQL needs a live PostgreSQL server, assembly
+needs Linux, and TypeScript and CSS have no single-file checker here, so the panel says when those
+cannot be checked rather than pretending they passed.
 
 **Simulate** walks the program the way it actually runs. It follows the exec wires from Start and
 pulses each node and the wire that reached it, a little over one step a second: If takes its Then or
@@ -126,8 +134,8 @@ If **Run** is missing, you are in the browser build — that button needs the de
 
 ## 7. Import an existing file
 
-**Open** → choose a `.py`, `.cpp`, `.cs`, `.go`, `.rs` or `.java` file. DimensionalCoder parses it and
-builds a graph, then shows a report:
+**Open** → choose a `.py`, `.cpp`, `.cc`, `.cxx`, `.hpp`, `.h`, `.cs`, `.go`, `.rs`, `.java` or `.sql`
+file. DimensionalCoder parses it and builds a graph, then shows a report:
 
 - how many statements and nodes it produced,
 - which parser ran (`CPython 3.13.1 ast`, or the built-in one),
@@ -160,8 +168,9 @@ statements mapped and lists anything that had to become a Raw Code node.
 - **Use graph's code** fills the editor with the current graph's generated code, so you can edit the
   output and rebuild from it.
 - Each target keeps its own draft. Switching Target keeps your Python while you look at Go.
-- Python, C++, C#, Go, Rust, Java and SQL can be rebuilt as graphs. Lua, Perl and Assembly are
-  output-only, and the panel says so rather than pretending.
+- Python, C++, C#, Go, Rust, Java and SQL can be rebuilt as graphs. Every other target — JavaScript,
+  TypeScript, PHP, Ruby, Dart, Swift, PowerShell, Bash, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, HLSL,
+  RPG, Lean, Julia, CSS and Assembly — is output-only, and the panel says so rather than pretending.
 - The graph being replaced is snapshotted first, so **History** can bring it back.
 
 `Ctrl+K` opens a command palette with every action, sample and target, and `Ctrl+C` / `Ctrl+X` /

@@ -412,6 +412,14 @@ body {
   box-shadow: 0 12px 28px rgba(3, 7, 18, 0.55);
 }
 
+.tb-menu-group {
+  padding: 7px 8px 3px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .tb-menu-item {
   display: flex;
   flex-direction: column;
@@ -433,7 +441,6 @@ body {
 .tb-menu-label {
   font-size: 12.5px;
 }
-
 .tb-menu-hint {
   font-size: 10.5px;
   color: var(--muted);

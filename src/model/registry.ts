@@ -1,4 +1,4 @@
-import type { LanguageId, NodeDefinition, PortDef } from "./types";
+import { LANGUAGE_LABELS, type LanguageId, type NodeDefinition, type PortDef } from "./types";
 import { BUILTIN_SPECS } from "./builtins";
 
 const num = (id: string, label: string): PortDef => ({ id, label, type: "number" });
@@ -14,9 +14,17 @@ const STRUCTURED_LANGUAGES: LanguageId[] = [
   "go",
   "rust",
   "java",
+  "javascript",
+  "typescript",
+  "php",
+  "ruby",
+  "dart",
+  "powershell",
+  "swift",
   "lua",
   "perl",
   "sql",
+  "julia",
 ];
 
 const binary = (
@@ -78,6 +86,7 @@ const BUILTIN_DEFINITIONS: NodeDefinition[] = BUILTIN_SPECS.map((spec) => ({
   outputs: spec.output ? [spec.output] : [],
   requiredParams: spec.requiredParams,
   fields: spec.fields,
+  outputElement: spec.outputElement,
   defaults: {
     builtin: spec.id,
     ...Object.fromEntries((spec.fields ?? []).map((field) => [field.id, ""])),
@@ -96,13 +105,115 @@ const TEXT_LANGUAGES: LanguageId[] = [
   "go",
   "rust",
   "java",
+  "javascript",
+  "typescript",
+  "php",
+  "ruby",
+  "dart",
+  "powershell",
+  "bash",
+  "swift",
+  "pascal",
+  "c",
+  "cilk",
+  "zig",
+  "lisp",
   "lua",
   "perl",
   "sql",
+  "rpg",
+  "lean",
+  "julia",
 ];
 
-/** Targets that can represent a list of integers. */
-const LIST_LANGUAGES: LanguageId[] = TEXT_LANGUAGES;
+/**
+ * Targets that can represent a list of integers. Bash, Pascal and C have no
+ * list value of their own.
+ */
+const LIST_LANGUAGES: LanguageId[] = TEXT_LANGUAGES.filter(
+  // Bash has lists as whitespace-separated words, so the literal, Length and
+  // For Each are offered; the index, insert and sort-by-key nodes are not,
+  // because they need a real container with positions.
+  (id) =>
+    id !== "rpg",
+);
+
+/** Pascal now has dynamic arrays and try..except; records stay out. */
+const PASCAL_UNSUPPORTED = new Set<string>([]);
+
+/** C now holds a counted array and loops over it; nothing is withheld by id. */
+const C_UNSUPPORTED = new Set<string>([]);
+
+/** Zig now holds a slice and loops over it; nothing is withheld by id. */
+const ZIG_UNSUPPORTED = new Set<string>([]);
+
+/** Lisp now walks a list with `dolist`; nothing is withheld by id. */
+const LISP_UNSUPPORTED = new Set<string>([]);
+
+/**
+ * ILE RPG has numbers, text, branches, loops and subprocedures. It has no list
+ * or record value, no exception handling the canvas can model, no iterable and
+ * no module system, so those nodes are gated by definition id: the palette never
+ * offers them and a graph switched from another target reports each one it
+ * still carries.
+ */
+const RPG_UNSUPPORTED = new Set([
+  "flow.foreach",
+  "flow.with",
+  "flow.try",
+  "flow.raise",
+  "flow.import",
+  "call.len",
+  "value.set",
+  "list.set",
+  "lit.null",
+  "list.literal",
+  "lit.object",
+]);
+
+/**
+ * Lean 4 in this target is numbers, text, booleans, lists, branches, loops and
+ * `def`s. A record, a mutable field, an exception and a context manager are not
+ * part of it, so those nodes are gated.
+ */
+/**
+ * Julia has lists, records and exceptions, but no context manager a body could
+ * be nested in, so With is the one node it cannot express.
+ */
+const JULIA_UNSUPPORTED = new Set(["flow.with"]);
+
+const LEAN_UNSUPPORTED = new Set([
+  "flow.with",
+  "flow.try",
+  "flow.raise",
+  "value.set",
+  "list.set",
+  "lit.null",
+  "lit.object",
+]);
+
+/**
+ * HLSL is a shader: it has no output stream, no packages, no list or record
+ * value, no exceptions and no text. The nodes it cannot express are gated here
+ * by definition id, so the palette never offers them for this target and a
+ * graph switched from another language reports each one it still carries.
+ */
+const HLSL_UNSUPPORTED = new Set([
+  "io.print",
+  "flow.import",
+  "flow.foreach",
+  "flow.with",
+  "flow.try",
+  "flow.raise",
+  "call.len",
+  "value.set",
+  "list.set",
+  "lit.string",
+  "lit.null",
+  "str.concat",
+  "list.literal",
+  "lit.object",
+]);
 
 export const NODE_DEFINITIONS: NodeDefinition[] = [
   // ---- Flow / statements ----
@@ -325,6 +436,100 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       { id: "catchType", label: "Catches" },
     ],
     languages: STRUCTURED_LANGUAGES,
+  },
+  {
+    id: "flow.switch",
+    code: "switch value:\n    case a:\n        ...\n    default:\n        ...",
+    kind: "switch",
+    label: "Switch",
+    domain: "Flow",
+    group: "Control",
+    summary: "Run the branch whose Case matches a value.",
+    description:
+      "Compares Value with up to three Case values and runs only the first branch that matches, then continues at After; Default runs when nothing matches. Each target writes its own case statement: C, C++, C#, Java, JavaScript, TypeScript and Dart fall through, so every branch is closed with `break;`; Go and Swift do not fall through and get no break; PowerShell uses `value { }` arms. Targets with no case statement are not offered this node, so it never appears as an if/else chain pretending to be a switch.",
+    inputs: [
+      { id: "value", label: "Value", type: "string" },
+      { id: "case0", label: "Case 1", type: "string" },
+      { id: "case1", label: "Case 2", type: "string" },
+      { id: "case2", label: "Case 3", type: "string" },
+    ],
+    outputs: [],
+    isStatement: true,
+    languages: [
+      "c",
+      "cpp",
+      "csharp",
+      "java",
+      "javascript",
+      "typescript",
+      "dart",
+      "go",
+      "swift",
+      "powershell",
+    ],
+  },
+  {
+    id: "flow.assert",
+    code: "assert condition",
+    kind: "assert",
+    label: "Assert",
+    domain: "Flow",
+    group: "Control",
+    summary: "Stop with an error when a condition is false.",
+    description:
+      "Checks a condition the program believes is true. When it holds, execution continues on the After pin and nothing is printed; when it fails, the target raises its own error carrying the Message and the program stops. An assertion documents an assumption that the code depends on, which is why it is not a substitute for handling input you do not control.",
+    inputs: [
+      { id: "condition", label: "Condition", type: "boolean" },
+      { id: "message", label: "Message", type: "string" },
+    ],
+    outputs: [],
+    isStatement: true,
+    languages: [
+      "python",
+      "cpp",
+      "csharp",
+      "rust",
+      "java",
+      "javascript",
+      "typescript",
+      "php",
+      "ruby",
+      "dart",
+      "powershell",
+      "swift",
+      "lua",
+      "perl",
+      "bash",
+    ],
+  },
+  {
+    id: "flow.exit",
+    code: "sys.exit(0)",
+    kind: "exit",
+    label: "Exit",
+    domain: "Flow",
+    group: "Control",
+    summary: "Stop the whole program with an exit code.",
+    description:
+      "Ends the program immediately with Code, which a shell reads as success for 0 and failure for anything else. Unlike Return, it does not hand control back to the caller: everything after it, including the rest of main, does not run. Defaults to 0 when Code is left unconnected.",
+    inputs: [{ id: "code", label: "Exit code", type: "number" }],
+    outputs: [],
+    isStatement: true,
+    languages: [
+      "python",
+      "cpp",
+      "csharp",
+      "rust",
+      "java",
+      "javascript",
+      "typescript",
+      "php",
+      "ruby",
+      "powershell",
+      "lua",
+      "perl",
+      "bash",
+    ],
   },
   {
     id: "flow.import",
@@ -727,6 +932,104 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
   // ---- Standard library (math, strings, lists, conversions) ----
   ...BUILTIN_DEFINITIONS,
 ];
+
+/**
+ * A stylesheet has no statements, conditions, loops, functions or output, so
+ * those nodes are not offered for CSS. They are hidden rather than emitted as
+ * broken CSS; a graph switched to CSS from another target gets a validation
+ * warning for each one it still carries.
+ */
+const CSS_UNSUPPORTED = new Set([
+  "flow.if",
+  "flow.while",
+  "flow.foreach",
+  "flow.func",
+  "flow.return",
+  "flow.expr",
+  "flow.break",
+  "flow.continue",
+  "io.print",
+  "call.fn",
+  "call.len",
+  "lit.boolean",
+  "lit.null",
+  "logic.and",
+  "logic.or",
+  "logic.not",
+  "logic.eq",
+  "logic.neq",
+  "logic.lt",
+  "logic.lte",
+  "logic.gt",
+  "logic.gte",
+  "math.mod",
+]);
+
+const CODE_LANGUAGES = ([
+  "python",
+  "cpp",
+  "csharp",
+  "go",
+  "rust",
+  "java",
+  "javascript",
+  "typescript",
+  "php",
+  "ruby",
+  "dart",
+  "powershell",
+  "bash",
+  "swift",
+  "pascal",
+  "c",
+  "cilk",
+  "zig",
+  "lisp",
+  "lua",
+  "perl",
+  "sql",
+  "hlsl",
+  "rpg",
+  "lean",
+  "julia",
+  "asm",
+] as LanguageId[]).filter((id) => id !== "css");
+
+/** Bash has no list value, so a For Each over one has nothing to walk. */
+for (const def of NODE_DEFINITIONS) {
+  if (CSS_UNSUPPORTED.has(def.id) && !def.languages) def.languages = CODE_LANGUAGES;
+  if (PASCAL_UNSUPPORTED.has(def.id)) {
+    def.languages = (def.languages ?? CODE_LANGUAGES).filter((id) => id !== "pascal");
+  }
+  // FPC has try..except, and the generator now writes it.
+  if (def.id === "flow.try" && def.languages && !def.languages.includes("pascal")) {
+    def.languages = [...def.languages, "pascal"];
+  }
+  if (C_UNSUPPORTED.has(def.id)) {
+    def.languages = (def.languages ?? CODE_LANGUAGES).filter((id) => id !== "c" && id !== "cilk");
+  }
+  if (ZIG_UNSUPPORTED.has(def.id)) {
+    def.languages = (def.languages ?? CODE_LANGUAGES).filter((id) => id !== "zig");
+  }
+  if (LISP_UNSUPPORTED.has(def.id)) {
+    def.languages = (def.languages ?? CODE_LANGUAGES).filter((id) => id !== "lisp");
+  }
+  if (HLSL_UNSUPPORTED.has(def.id)) {
+    // A node with no list of its own is available everywhere, CSS included; the
+    // HLSL gate must keep that list intact and only remove this one target.
+    const allowed = def.languages ?? (Object.keys(LANGUAGE_LABELS) as LanguageId[]);
+    def.languages = allowed.filter((id) => id !== "hlsl");
+  }
+  for (const [language, unsupported] of [
+    ["rpg", RPG_UNSUPPORTED],
+    ["lean", LEAN_UNSUPPORTED],
+    ["julia", JULIA_UNSUPPORTED],
+  ] as const) {
+    if (!unsupported.has(def.id)) continue;
+    const allowed = def.languages ?? (Object.keys(LANGUAGE_LABELS) as LanguageId[]);
+    def.languages = allowed.filter((id) => id !== language);
+  }
+}
 
 export const DEFINITION_MAP: Record<string, NodeDefinition> = Object.fromEntries(
   NODE_DEFINITIONS.map((d) => [d.id, d]),

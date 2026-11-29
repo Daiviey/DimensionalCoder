@@ -122,6 +122,48 @@ export interface FunctionParam {
   type: PortType;
 }
 
+/**
+ * Assertions in the target's own spelling. A language missing from this table
+ * is not offered the Assert node, so the generator never invents one.
+ */
+const ASSERT_STATEMENTS: Partial<Record<LanguageId, (cond: string, message: string) => string>> = {
+  python: (c, m) => (m ? `assert ${c}, ${m}` : `assert ${c}`),
+  cpp: (c, m) =>
+    m
+      ? `if (!(${c})) { std::cerr << ${m} << std::endl; std::exit(1); }`
+      : `if (!(${c})) { std::exit(1); }`,
+  csharp: (c, m) => `if (!(${c})) throw new InvalidOperationException(${m || '""'});`,
+  rust: (c, m) => (m ? `assert!(${c}, "{}", ${m});` : `assert!(${c});`),
+  java: (c, m) => `if (!(${c})) throw new IllegalStateException(${m || '""'});`,
+  javascript: (c, m) => `if (!(${c})) throw new Error(${m || '""'});`,
+  typescript: (c, m) => `if (!(${c})) throw new Error(${m || '""'});`,
+  php: (c, m) => `if (!(${c})) { throw new \\RuntimeException(${m || '""'}); }`,
+  ruby: (c, m) => `raise ${m || '"assertion failed"'} unless ${c}`,
+  dart: (c, m) => `if (!(${c})) throw StateError(${m || '""'});`,
+  powershell: (c, m) => `if (-not (${c})) { throw ${m || '"assertion failed"'} }`,
+  swift: (c, m) => `assert(${c}, ${m || '"assertion failed"'})`,
+  lua: (c, m) => `assert(${c}, ${m || '"assertion failed"'})`,
+  perl: (c, m) => `die ${m || '"assertion failed"'} unless ${c};`,
+  bash: (c, m) => `if ! ${c}; then echo ${m || '"assertion failed"'} >&2; exit 1; fi`,
+};
+
+/** Stopping the program, in the target's own spelling. */
+const EXIT_STATEMENTS: Partial<Record<LanguageId, (code: string) => string>> = {
+  python: (c) => `raise SystemExit(${c})`,
+  cpp: (c) => `std::exit((int) (${c}));`,
+  csharp: (c) => `Environment.Exit((int) (${c}));`,
+  rust: (c) => `std::process::exit(${c} as i32);`,
+  java: (c) => `System.exit((int) (${c}));`,
+  javascript: (c) => `process.exit(${c});`,
+  typescript: (c) => `process.exit(${c});`,
+  php: (c) => `exit(${c});`,
+  ruby: (c) => `exit(${c})`,
+  powershell: (c) => `exit ${c}`,
+  lua: (c) => `os.exit(${c})`,
+  perl: (c) => `exit(${c});`,
+  bash: (c) => `exit ${c}`,
+};
+
 export abstract class BaseGenerator implements CodeGenerator {
   abstract id: LanguageId;
   abstract label: string;
@@ -341,6 +383,10 @@ export abstract class BaseGenerator implements CodeGenerator {
       case "declare":
       case "assign":
         return this.listElementOf(this.sourceOf(nodeId, "value"), seen);
+      case "builtin":
+        // Split Text returns a list whose items are text; the spec says so, so a
+        // typed target can declare `List<String>` instead of guessing numbers.
+        return def.outputElement;
       default:
         return undefined;
     }
@@ -773,6 +819,33 @@ export abstract class BaseGenerator implements CodeGenerator {
         case "if":
           cur = this.emitIf(cur, depth, lines, visited);
           continue;
+        case "switch":
+          cur = this.emitSwitch(cur, depth, lines, visited);
+          continue;
+        case "assert": {
+          const condition = this.inputValue(node, def, "condition").value;
+          const messageSrc = this.sourceOf(cur, "message");
+          const message = messageSrc ? this.expr(messageSrc) : "";
+          const text = this.stmtAssert(condition, message);
+          if (!text) {
+            this.warn("This target has no assertion of its own; the Assert node was skipped.");
+          } else {
+            this.emitLines(lines, depth, text);
+          }
+          cur = this.execTargets(cur, "execOut")[0];
+          continue;
+        }
+        case "exit": {
+          const codeSrc = this.sourceOf(cur, "code");
+          const code = codeSrc ? this.expr(codeSrc) : "0";
+          const text = this.stmtExit(code);
+          if (!text) {
+            this.warn("This target cannot stop the program from here; the Exit node was skipped.");
+            return undefined;
+          }
+          this.emitLines(lines, depth, text);
+          return undefined;
+        }
         case "while":
           cur = this.emitWhile(cur, depth, lines, visited);
           continue;
@@ -829,6 +902,93 @@ export abstract class BaseGenerator implements CodeGenerator {
       if (ends.has(cur) || visited.has(cur)) return;
       cur = this.emitBlock(cur, depth, lines, visited, true);
     }
+  }
+
+  /**
+   * The target's own case statement, or null when it has none. A target that
+   * returns null is not offered the Switch node at all, so this generator never
+   * writes a plausible-looking stand-in for a construct the language lacks.
+   */
+  protected switchSyntax(): {
+    header: (value: string) => string;
+    caseLabel: (value: string) => string;
+    defaultLabel: string;
+    close: string;
+    breakStatement: string;
+  } | null {
+    return null;
+  }
+
+  /** `assert <condition>` in the target's own spelling. */
+  protected stmtAssert(condition: string, message: string): string | null {
+    const write = ASSERT_STATEMENTS[this.id as LanguageId];
+    return write ? write(condition, message) : null;
+  }
+
+  /** Stop the whole program from inside the flow. */
+  protected stmtExit(code: string): string | null {
+    const write = EXIT_STATEMENTS[this.id as LanguageId];
+    return write ? write(code) : null;
+  }
+
+  private emitSwitch(
+    nodeId: string,
+    depth: number,
+    lines: string[],
+    visited: Set<string>,
+  ): string | undefined {
+    const node = this.nodeMap.get(nodeId);
+    const def = this.def(nodeId);
+    if (!node || !def) return undefined;
+    const value = this.inputValue(node, def, "value").value;
+    const after = this.execTargets(nodeId, "execOut")[0];
+    const syntax = this.switchSyntax();
+    if (!syntax) {
+      this.warn(
+        "This target has no case statement, so the Switch node was skipped; use If nodes instead.",
+      );
+      return after;
+    }
+    const branches = [0, 1, 2]
+      .map((index) => ({
+        value: this.sourceOf(nodeId, `case${index}`),
+        start: this.execTargets(nodeId, `execOutCase${index}`)[0],
+      }))
+      .filter((entry) => !!entry.start);
+    const defaultStart = this.execTargets(nodeId, "execOutDefault")[0];
+    const stops = [...branches.map((entry) => entry.start), defaultStart, after];
+    this.emitLines(lines, depth, syntax.header(value));
+    for (const branch of branches) {
+      if (!branch.value) {
+        this.warn(
+          "A Switch branch is connected to an exec pin but has no Case value to compare against; that branch was dropped.",
+        );
+        continue;
+      }
+      this.emitLines(lines, depth, syntax.caseLabel(this.expr(branch.value)));
+      const before = lines.length;
+      // A branch must not stop at its own entry pin, or its body never runs.
+      const branchStops = stops.filter((id) => id !== branch.start);
+      this.emitBranch(branch.start, depth + 1, lines, visited, branchStops);
+      if (lines.length === before) this.emitLines(lines, depth + 1, this.emptyBlockStatement());
+      if (syntax.breakStatement) this.emitLines(lines, depth + 1, syntax.breakStatement);
+    }
+    this.emitLines(lines, depth, syntax.defaultLabel);
+    const beforeDefault = lines.length;
+    if (defaultStart) {
+      this.emitBranch(
+        defaultStart,
+        depth + 1,
+        lines,
+        visited,
+        stops.filter((id) => id !== defaultStart),
+      );
+    }
+    if (lines.length === beforeDefault) {
+      this.emitLines(lines, depth + 1, this.emptyBlockStatement());
+    }
+    this.emitLines(lines, depth, syntax.close);
+    return after;
   }
 
   private emitIf(

@@ -93,12 +93,24 @@ export function ProblemsPanel({
     })),
   ];
 
+  const review = syntax?.mode === "review";
+  const reviewIssues = review ? (syntax?.issues ?? []) : [];
   if (syntax && !syntax.checked) {
     rows.push({
       id: "syntax",
       severity: "info",
       message: `Syntax check unavailable for ${LANGUAGE_LABELS[language]}: ${syntax.hint ?? "no checker is configured"}`,
     });
+  } else if (reviewIssues.length > 0) {
+    // A rules review reports each violation with its rule id and line, so the
+    // panel does not hide them inside one summary row or a blob of output.
+    for (const [index, issue] of reviewIssues.entries()) {
+      rows.push({
+        id: `syntax:${index}`,
+        severity: issue.severity,
+        message: `${issue.rule} · line ${issue.line}: ${issue.message}`,
+      });
+    }
   } else if (syntax && !syntax.ok) {
     rows.push({
       id: "syntax",
@@ -108,7 +120,8 @@ export function ProblemsPanel({
   }
 
   const counts = countProblems(rows);
-  const details = syntax ? syntax.stderr.trim() || syntax.stdout.trim() : "";
+  // Review issues are already listed as rows, so their raw text would repeat them.
+  const details = syntax && !review ? syntax.stderr.trim() || syntax.stdout.trim() : "";
 
   return (
     <div className="problems-panel" role="region" aria-label="Problems">
@@ -124,9 +137,13 @@ export function ProblemsPanel({
             className="tb-btn"
             onClick={runSyntax}
             disabled={checking || !source.trim()}
-            title={`Compile or parse the generated ${LANGUAGE_LABELS[language]} without running it`}
+            title={
+              language === "rpg"
+                ? "Review the generated ILE RPG against the documented language rules (there is no IBM i compiler here)"
+                : `Compile or parse the generated ${LANGUAGE_LABELS[language]} without running it`
+            }
           >
-            {checking ? "Checking…" : "Check syntax"}
+            {checking ? "Checking…" : language === "rpg" ? "Review rules" : "Check syntax"}
           </button>
         )}
         <button className="tb-btn" onClick={onClose}>
@@ -158,9 +175,13 @@ export function ProblemsPanel({
             <strong>
               {!syntax.checked
                 ? "Syntax check unavailable"
-                : syntax.ok
-                  ? "✓ Syntax check passed"
-                  : "✕ Syntax check failed"}
+                : review
+                  ? syntax.ok
+                    ? "✓ Rules review passed"
+                    : "✕ Rules review found issues"
+                  : syntax.ok
+                    ? "✓ Syntax check passed"
+                    : "✕ Syntax check failed"}
             </strong>
             {syntax.command && <code>{syntax.command}</code>}
             <span>{syntax.durationMs ? `${syntax.durationMs} ms` : ""}</span>

@@ -130,6 +130,22 @@ class Simulator {
           current = branch ? { id: branch.target, edge: branch.id } : undefined;
           continue;
         }
+        case "switch": {
+          const value = String(this.valueOf(node.id, H.dataIn("value")));
+          let chosen: { target: string; id: string } | undefined;
+          for (let index = 0; index < 3 && !chosen; index += 1) {
+            const caseValue = this.valueOf(node.id, H.dataIn(`case${index}`));
+            if (caseValue === undefined) continue;
+            if (String(caseValue) === value) {
+              chosen = this.execEdge(node.id, `execOutCase${index}`);
+            }
+          }
+          chosen = chosen ?? this.execEdge(node.id, H.execOutDefault);
+          current = chosen ? { id: chosen.target, edge: chosen.id } : undefined;
+          continue;
+        }
+        case "exit":
+          return { type: "stop" };
         case "while": {
           const signal = this.runWhile(node);
           if (signal.type !== "normal") return signal;

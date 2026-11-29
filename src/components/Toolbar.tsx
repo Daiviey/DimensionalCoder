@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useStudio } from "../model/store";
 import { PRESETS } from "../model/presets";
 import { LANGUAGE_LABELS, type LanguageId } from "../model/types";
@@ -176,19 +176,23 @@ export function Toolbar({
           </button>
           {sampleMenu && (
             <div className="tb-menu-list" role="menu">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  className="tb-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    loadPreset(preset.id);
-                    setSampleMenu(false);
-                  }}
-                >
-                  <span className="tb-menu-label">{preset.label}</span>
-                  <span className="tb-menu-hint">{preset.hint}</span>
-                </button>
+              {PRESETS.map((preset, index) => (
+                <Fragment key={preset.id}>
+                  {(index === 0 || preset.group !== PRESETS[index - 1]?.group) && (
+                    <div className="tb-menu-group">{preset.group ?? "Building blocks"}</div>
+                  )}
+                  <button
+                    className="tb-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      loadPreset(preset.id);
+                      setSampleMenu(false);
+                    }}
+                  >
+                    <span className="tb-menu-label">{preset.label}</span>
+                    <span className="tb-menu-hint">{preset.hint}</span>
+                  </button>
+                </Fragment>
               ))}
             </div>
           )}

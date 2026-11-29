@@ -383,6 +383,38 @@ end`);
     return out .. string.sub(text, at)
 end`);
     }
+    if (used.has("str.split")) {
+      add(`local function dc_split(text, separator)
+    local items = {}
+    if separator == "" then
+        items[1] = text
+        return items
+    end
+    local at = 1
+    while true do
+        local start, stop = string.find(text, separator, at, true)
+        if not start then
+            items[#items + 1] = string.sub(text, at)
+            break
+        end
+        items[#items + 1] = string.sub(text, at, start - 1)
+        at = stop + 1
+    end
+    return items
+end`);
+    }
+    if (used.has("str.join")) {
+      add(`local function dc_join(items, separator)
+    return table.concat(items, separator)
+end`);
+    }
+    if (used.has("str.repeat")) {
+      add(`local function dc_repeat(text, count)
+    local out = ""
+    for _ = 1, count do out = out .. text end
+    return out
+end`);
+    }
     if (used.has("list.sum")) {
       add(`local function dc_sum(list)
     local total = 0

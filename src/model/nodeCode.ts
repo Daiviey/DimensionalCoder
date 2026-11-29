@@ -259,6 +259,235 @@ const SNIPPETS: Record<string, Snippets> = {
 };
 
 /**
+ * The web targets' shapes. They live in one overlay because JavaScript,
+ * TypeScript and PHP share most syntax, and CSS differs sharply enough that a
+ * per-node row would repeat the same comment everywhere.
+ */
+const web = (js: string, php = js, css = js): Snippets => ({
+  javascript: js,
+  typescript: js,
+  php,
+  css,
+});
+
+const cssNo = (what: string) => `/* CSS has no ${what} */`;
+
+const WEB_SNIPPETS: Record<string, Snippets> = {
+  "flow.start": web("// program starts here", "<?php", "/* program starts here */"),
+  "flow.if": web(
+    "if (condition) {\n    ...\n} else {\n    ...\n}",
+    undefined,
+    cssNo("conditions, so this block always applies"),
+  ),
+  "flow.while": web(
+    "while (condition) {\n    ...\n}",
+    "while ($condition) {\n    ...\n}",
+    cssNo("loops, so this block appears once"),
+  ),
+  "flow.foreach": web(
+    "for (const item of items) {\n    ...\n}",
+    "foreach ($items as $item) {\n    ...\n}",
+    cssNo("loops, so this block appears once"),
+  ),
+  "flow.func": web(
+    "function name(params) {\n    ...\n}",
+    "function name($params) {\n    ...\n}",
+    cssNo("functions, so this body is written in place"),
+  ),
+  "flow.with": web(
+    "// no context manager: the body alone is emitted",
+    undefined,
+    cssNo("context managers"),
+  ),
+  "flow.return": web("return value;", undefined, cssNo("functions to return from")),
+  "flow.comment": web("// text", undefined, "/* text */"),
+  "flow.expr": web("value;", undefined, "/* value; */"),
+  "flow.break": web("break;", undefined, cssNo("loops to break out of")),
+  "flow.continue": web("continue;", undefined, cssNo("loops to continue")),
+  "flow.raise": web(
+    "throw new Error(value);",
+    "throw new RuntimeException(value);",
+    cssNo("exceptions"),
+  ),
+  "flow.try": web(
+    "try {\n    ...\n} catch (error) {\n    ...\n} finally {\n    ...\n}",
+    "try {\n    ...\n} catch (Throwable $e) {\n    ...\n} finally {\n    ...\n}",
+    cssNo("exceptions"),
+  ),
+  "flow.import": web(
+    'import module from "package";',
+    "use Module;",
+    '@import url("theme.css");',
+  ),
+  "flow.raw": web(
+    "// copied exactly as written",
+    undefined,
+    "/* copied exactly as written */",
+  ),
+  "var.declare": web("let x = value;", "$x = value;", "--x: value;"),
+  "var.assign": web("x = value;", "$x = value;", "--x: value;"),
+  "var.augment": web("x += value;", "$x += value;", "--x: calc(var(--x) + value);"),
+  "var.read": web("x", "$x", "var(--x)"),
+  "lit.number": web("42"),
+  "lit.string": web('"text"'),
+  "lit.boolean": web("true", undefined, cssNo("boolean values")),
+  "lit.null": web("null", undefined, cssNo("null; use `none`")),
+  "lit.object": web('{ "key": value }', '["key" => value]', cssNo("record literals")),
+  "value.set": web("obj.field = value;", "$obj->{field} = value;", cssNo("fields to assign")),
+  "list.set": web("items[index] = value;", undefined, cssNo("indexed assignment")),
+  "math.neg": web("-value", undefined, "calc(-1 * value)"),
+  "math.add": web("a + b", undefined, "calc(a + b)"),
+  "math.sub": web("a - b", undefined, "calc(a - b)"),
+  "math.mul": web("a * b", undefined, "calc(a * b)"),
+  "math.div": web("a / b", undefined, "calc(a / b)"),
+  "math.mod": web("a % b", undefined, cssNo("a modulo operator")),
+  "logic.and": web("(a && b)", undefined, cssNo("conditions")),
+  "logic.or": web("(a || b)", undefined, cssNo("conditions")),
+  "logic.not": web("(!value)", undefined, cssNo("conditions")),
+  "logic.eq": web("a === b", undefined, cssNo("conditions")),
+  "logic.neq": web("a !== b", undefined, cssNo("conditions")),
+  "logic.lt": web("a < b", undefined, cssNo("conditions")),
+  "logic.lte": web("a <= b", undefined, cssNo("conditions")),
+  "logic.gt": web("a > b", undefined, cssNo("conditions")),
+  "logic.gte": web("a >= b", undefined, cssNo("conditions")),
+  "io.print": web("console.log(value);", "echo $value . PHP_EOL;", cssNo("output stream")),
+  "call.fn": web("name(arg0, arg1);", "name($arg0, $arg1);", cssNo("function calls")),
+  "call.len": web("value.length", "count($value)", cssNo("a length operator")),
+  "list.literal": web("[1, 2, 3]", undefined, cssNo("list literals")),
+  "str.concat": web("(a + b)", "(a . b)", cssNo("text concatenation")),
+};
+
+/** One shape per scripting target; the default repeats the Ruby text. */
+const scripting = (ruby: string, dart = ruby, powershell = ruby, bash = ruby): Snippets => ({
+  ruby,
+  dart,
+  powershell,
+  bash,
+});
+
+/**
+ * Julia's structural shapes: `end` blocks, no semicolons, 1-based indexing and
+ * `Dict` records. Kept apart from the scripting table because only Julia closes
+ * blocks that way while still writing `if cond` without parentheses.
+ */
+const JULIA_SNIPPETS: Record<string, Snippets> = {
+  "flow.start": { julia: "# program starts here" },
+  "flow.if": { julia: "if condition\n    ...\nend" },
+  "flow.while": { julia: "while condition\n    ...\nend" },
+  "flow.foreach": { julia: "for item in items\n    ...\nend" },
+  "flow.func": { julia: "function name(params)\n    ...\nend" },
+  "flow.with": { julia: "# no context manager: the body alone is emitted" },
+  "flow.return": { julia: "return value" },
+  "flow.comment": { julia: "# text" },
+  "flow.expr": { julia: "value" },
+  "flow.break": { julia: "break" },
+  "flow.continue": { julia: "continue" },
+  "flow.raise": { julia: 'error(string(value))' },
+  "flow.try": { julia: "try\n    ...\ncatch error\n    ...\nfinally\n    ...\nend" },
+  "flow.import": { julia: "using LinearAlgebra" },
+  "flow.raw": { julia: "# copied exactly as written" },
+  "var.declare": { julia: "x = value" },
+  "var.assign": { julia: "x = value" },
+  "var.augment": { julia: "x += value" },
+  "var.read": { julia: "x" },
+  "lit.number": { julia: "42" },
+  "lit.string": { julia: '"text"' },
+  "lit.boolean": { julia: "true" },
+  "lit.null": { julia: "nothing" },
+  "lit.object": { julia: 'Dict{String, Any}("key" => value)' },
+  "value.set": { julia: 'obj["field"] = value' },
+  "list.set": { julia: "items[index + 1] = value" },
+  "math.neg": { julia: "-value" },
+  "math.add": { julia: "a + b" },
+  "math.sub": { julia: "a - b" },
+  "math.mul": { julia: "a * b" },
+  "math.div": { julia: "a / b" },
+  "math.mod": { julia: "mod(a, b)" },
+  "logic.and": { julia: "(a && b)" },
+  "logic.or": { julia: "(a || b)" },
+  "logic.not": { julia: "(!value)" },
+  "logic.eq": { julia: "a == b" },
+  "logic.neq": { julia: "a != b" },
+  "logic.lt": { julia: "a < b" },
+  "logic.lte": { julia: "a <= b" },
+  "logic.gt": { julia: "a > b" },
+  "logic.gte": { julia: "a >= b" },
+  "io.print": { julia: "println(value)" },
+  "call.fn": { julia: "name(arg0)" },
+  "call.len": { julia: "length(value)" },
+  "list.literal": { julia: "[1, 2, 3]" },
+  "str.concat": { julia: "string(a, b)" },
+};
+
+const SCRIPTING_SNIPPETS: Record<string, Snippets> = {
+  "flow.start": scripting("# program starts here", "// program starts here"),
+  "flow.if": scripting("if condition\n    ...\nelse\n    ...\nend"),
+  "flow.while": scripting("while condition\n    ...\nend", "while (condition) {\n    ...\n}", "while (condition) {\n    ...\n}"),
+  "flow.foreach": scripting(
+    "items.each do |item|\n    ...\nend",
+    "for (final item in items) {\n    ...\n}",
+    "foreach ($item in $items) {\n    ...\n}",
+    "# Bash has no list values",
+  ),
+  "flow.func": scripting("def name(params)\n    ...\nend", "dynamic name(params) {\n    ...\n}", "function name {\n    param($params)\n    ...\n}", "name() {\n    ...\n}"),
+  "flow.with": scripting("# no context manager: the body alone is emitted"),
+  "flow.return": scripting("return value", "return value;", "return value", "echo value\nreturn 0"),
+  "flow.comment": scripting("# text", "// text"),
+  "flow.expr": scripting("value", "value;", "value", "value"),
+  "flow.break": scripting("break", "break;"),
+  "flow.continue": scripting("next", "continue;"),
+  "flow.raise": scripting("raise value", "throw Exception(value);", "throw value", "echo value >&2\nexit 1"),
+  "flow.try": scripting(
+    "begin\n    ...\nrescue => error\n    ...\nensure\n    ...\nend",
+    "try {\n    ...\n} catch (error) {\n    ...\n} finally {\n    ...\n}",
+    "try {\n    ...\n} catch {\n    ...\n} finally {\n    ...\n}",
+    "# Bash has no exceptions",
+  ),
+  "flow.import": scripting('require "json"', "import 'dart:convert';", "Import-Module Pester", "source ./helpers.sh"),
+  "flow.raw": scripting("# copied exactly as written", "// copied exactly as written"),
+  "var.declare": scripting("x = value", "dynamic x = value;", "$x = value", "x=value"),
+  "var.assign": scripting("x = value", "x = value;", "$x = value", "x=value"),
+  "var.augment": scripting("x += value", "x += value;", "$x += value", "x=$(( x + value ))"),
+  "var.read": scripting("x", "x", "$x", "${x}"),
+  "lit.number": scripting("42"),
+  "lit.string": scripting('"text"'),
+  "lit.boolean": scripting("true", "true;", "$true", "1"),
+  "lit.null": scripting("nil", "null;", "$null", "\"\""),
+  "lit.object": scripting(
+    '{ "key" => value }',
+    '{ "key": value }',
+    '@{ "key" = value }',
+    "# Bash has no records",
+  ),
+  "value.set": scripting("obj[\"field\"] = value", "obj[\"field\"] = value;", "$obj[\"field\"] = value", "# Bash has no records"),
+  "list.set": scripting("items[index] = value", "items[index] = value;", "$items[index] = value", "# Bash has no lists"),
+  "math.neg": scripting("-value", "-value;", "-value", "$(( -value ))"),
+  "math.add": scripting("a + b", "a + b;", "(a + b)", "$(( a + b ))"),
+  "math.sub": scripting("a - b", "a - b;", "(a - b)", "$(( a - b ))"),
+  "math.mul": scripting("a * b", "a * b;", "(a * b)", "$(( a * b ))"),
+  "math.div": scripting("a / b", "a / b;", "(a / b)", "$(( a / b ))"),
+  "math.mod": scripting("a % b", "studioMod(a, b);", "(a % b)", "$(( ((a % b) + b) % b ))"),
+  "logic.and": scripting("(a && b)", "(a && b);", "(a -and b)", "$(( a && b ))"),
+  "logic.or": scripting("(a || b)", "(a || b);", "(a -or b)", "$(( a || b ))"),
+  "logic.not": scripting("(!value)", "(!value);", "(-not value)", "$(( !value ))"),
+  "logic.eq": scripting("a == b", "a == b;", "(a -eq b)", "$(( a == b ))"),
+  "logic.neq": scripting("a != b", "a != b;", "(a -ne b)", "$(( a != b ))"),
+  "logic.lt": scripting("a < b", "a < b;", "(a -lt b)", "$(( a < b ))"),
+  "logic.lte": scripting("a <= b", "a <= b;", "(a -le b)", "$(( a <= b ))"),
+  "logic.gt": scripting("a > b", "a > b;", "(a -gt b)", "$(( a > b ))"),
+  "logic.gte": scripting("a >= b", "a >= b;", "(a -ge b)", "$(( a >= b ))"),
+  "io.print": scripting("puts value", "print(value);", "Write-Output value", "echo value"),
+  "call.fn": scripting("name(arg0)", "name(arg0);", "name $arg0", "$(name arg0)"),
+  "call.len": scripting("value.length", "value.length;", "$value.Count", "$(printf '%s' $value | wc -c)"),
+  "list.literal": scripting("[1, 2, 3]", "[1, 2, 3];", "@(1, 2, 3)", "# Bash has no lists"),
+  "str.concat": scripting("a + b", "a + b;", "(a + b)", "ab"),
+};
+
+for (const [id, snippets] of [...Object.entries(WEB_SNIPPETS), ...Object.entries(SCRIPTING_SNIPPETS)]) {
+  SNIPPETS[id] = { ...SNIPPETS[id], ...snippets };
+}
+
+/**
  * The line of code a node writes, shown at the end of its tooltip.
  *
  * A standard-library node already names its API per target, so its snippet comes
@@ -286,6 +515,8 @@ export function nodeCode(
   // equivalent, so they are looked up before the shared table.
   const script = SCRIPT_SNIPPETS[def.id]?.[language];
   if (script) return { text: script, language };
+  const julia = JULIA_SNIPPETS[def.id]?.[language];
+  if (julia) return { text: julia, language };
   const entry = SNIPPETS[def.id];
   if (entry?.[language]) return { text: entry[language] as string, language };
   if (def.code) {

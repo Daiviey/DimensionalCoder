@@ -1,21 +1,28 @@
 {
   "name": "dimensional-coder",
   "version": "0.1.0",
-  "description": "DimensionalCoder — a Blueprint-style visual coding studio that turns node graphs into Python, C++, C#, Go, Rust, Java, Lua, Perl, PostgreSQL and x86-64 assembly, and can import real source back into a graph",
+  "description": "DimensionalCoder — a Blueprint-style visual coding studio that turns one node graph into 28 targets (Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell, Bash, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, PostgreSQL, HLSL, RPG, Lean 4, Julia, CSS and x86-64 assembly), and can import real source back into a graph",
   "author": "LocalAI",
   "license": "MIT",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:libraries && tsc --noEmit && vite build",
+    "build": "npm run check:libraries && npm run check:presets && npm run check:generated && npm run check:rpg-rules && npm run check:coverage && npm run check:programs && npm run check:toolchains && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "electron": "electron .",
+    "app:verify": "node scripts/verify-app.cjs",
     "start": "npm run build && electron .",
     "build:exe": "npm run build && electron-builder --win portable",
     "docs:nodes": "tsx scripts/generate-node-docs.ts",
-    "check:libraries": "tsx scripts/check-libraries.ts"
+    "check:libraries": "tsx scripts/check-libraries.ts",
+    "check:presets": "tsx scripts/check-presets.ts",
+    "check:generated": "tsx scripts/check-generated.ts",
+    "check:coverage": "tsx scripts/check-coverage.ts",
+    "check:programs": "tsx scripts/check-programs.ts",
+    "check:toolchains": "tsx scripts/check-toolchains.ts",
+    "check:rpg-rules": "tsx scripts/check-rpg-rules.ts"
   },
   "dependencies": {
     "@xyflow/react": "^12.3.5",

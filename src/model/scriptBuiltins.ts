@@ -67,6 +67,13 @@ export const LUA_API: Record<string, string> = {
   "list.sliceFrom": "dc_slice_from(list, start)",
   "list.sliceTo": "dc_slice_to(list, stop)",
   "list.concat": "dc_concat(a, b)",
+  "str.split": "dc_split(s, sep) · literal separator",
+  "str.join": "dc_join(list, sep) · table.concat",
+  "str.repeat": "dc_repeat(s, n)",
+  "str.charCode": "string.byte(s, i + 1) · strings are 1-based",
+  "io.readline": 'io.read("l") · nil at end of input',
+  "io.readNumber": 'tonumber(io.read("l")) or 0',
+  "time.now": "os.time() * 1000 · whole seconds",
 };
 
 export const PERL_API: Record<string, string> = {
@@ -111,6 +118,13 @@ export const PERL_API: Record<string, string> = {
   "list.sliceFrom": "@{ dc_slice_from([list], start) }",
   "list.sliceTo": "@{ dc_slice_to([list], end) }",
   "list.concat": "(a, b)",
+  "str.split": "dc_split(s, sep) · a list in list context",
+  "str.join": "join(sep, list)",
+  "str.repeat": "s x n",
+  "str.charCode": "ord(substr(s, i, 1))",
+  "io.readline": "dc_read_line() · chomped",
+  "io.readNumber": "dc_read_line() + 0",
+  "time.now": "int(time() * 1000)",
 };
 
 export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -162,6 +176,13 @@ export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.sliceFrom": ([l, from]) => `dc_slice_from(${l}, ${from})`,
   "list.sliceTo": ([l, to]) => `dc_slice_to(${l}, ${to})`,
   "list.concat": ([a, b]) => `dc_concat(${a}, ${b})`,
+  "str.split": ([s, sep]) => `dc_split(${s}, ${sep})`,
+  "str.join": ([l, sep]) => `dc_join(${l}, ${sep})`,
+  "str.repeat": ([s, n]) => `dc_repeat(${s}, ${n})`,
+  "str.charCode": ([s, i]) => `(string.byte(${s}, (${i}) + 1) or 0)`,
+  "io.readline": () => '(io.read("l") or "")',
+  "io.readNumber": () => '(tonumber(io.read("l")) or 0)',
+  "time.now": () => `(os.time() * 1000)`,
 };
 
 export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -224,6 +245,13 @@ export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.sliceFrom": ([l, from]) => `@{ dc_slice_from([${l}], ${from}) }`,
   "list.sliceTo": ([l, to]) => `@{ dc_slice_to([${l}], ${to}) }`,
   "list.concat": ([a, b]) => `((${a}), (${b}))`,
+  "str.split": ([s, sep]) => `dc_split(${s}, ${sep})`,
+  "str.join": ([l, sep]) => `join(${sep}, ${l})`,
+  "str.repeat": ([s, n]) => `((${s}) x (${n}))`,
+  "str.charCode": ([s, i]) => `ord(substr(${s}, ${i}, 1))`,
+  "io.readline": () => "dc_read_line()",
+  "io.readNumber": () => "(dc_read_line() + 0)",
+  "time.now": () => `int(time() * 1000)`,
 };
 
 /**
@@ -231,12 +259,293 @@ export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
  * with no entry for an operation leaves its palette node hidden, which is how
  * the catalog already stays honest about what a language can express.
  */
+/**
+ * Bash: integer arithmetic in `$(( ))` and text through the `studio_*` helpers.
+ * Float maths (sqrt, floor, ceil, round) is left out because the shell has no
+ * floating-point arithmetic without awk or bc, and inventing one would be
+ * claiming a capability the target does not have.
+ */
+export const BASH_API: Record<string, string> = {
+  "math.abs": "$(( x < 0 ? -x : x ))",
+  "math.min": "$(( a < b ? a : b ))",
+  "math.max": "$(( a > b ? a : b ))",
+  "math.pow": "$(( a ** b ))",
+  "math.floorDiv": "$(( a / b )) · truncates toward zero",
+  "str.upper": "${s^^} · Bash 4",
+  "str.lower": "${s,,} · Bash 4",
+  "str.trim": "studio_trim s",
+  "list.sum": "studio_sum words",
+  "list.sort": "studio_sort words",
+  "list.reverse": "studio_reverse words",
+};
+
+export const BASH_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.abs": ([x]) => `$(( (${x}) < 0 ? -(${x}) : (${x}) ))`,
+  "math.min": ([a, b]) => `$(( (${a}) < (${b}) ? (${a}) : (${b}) ))`,
+  "math.max": ([a, b]) => `$(( (${a}) > (${b}) ? (${a}) : (${b}) ))`,
+  "math.pow": ([a, b]) => `$(( (${a}) ** (${b}) ))`,
+  "math.floorDiv": ([a, b]) => `$(( (${a}) / (${b}) ))`,
+  "str.upper": ([s]) => `$(studio_upper ${s})`,
+  "str.lower": ([s]) => `$(studio_lower ${s})`,
+  "str.trim": ([s]) => `$(studio_trim ${s})`,
+  "list.sum": ([l]) => `$(studio_sum "${l}")`,
+  "list.sort": ([l]) => `$(studio_sort "${l}")`,
+  "list.reverse": ([l]) => `$(studio_reverse "${l}")`,
+};
+
+/**
+ * Common Lisp: lists are proper lists, so the operations are `reduce`, `sort`
+ * on a copy, `subseq` and `member` rather than anything invented here.
+ */
+export const LISP_API: Record<string, string> = {
+  "math.abs": "(abs x)",
+  "math.min": "(min a b)",
+  "math.max": "(max a b)",
+  "math.sqrt": "(sqrt x)",
+  "math.floor": "(floor x)",
+  "math.floorDiv": "(floor a b)",
+  "str.replace": "(with-output-to-string …) · search/subseq loop",
+  "list.sum": "(reduce #'+ list)",
+  "list.sort": "(sort (copy-list list) #'<)",
+  "list.reverse": "(reverse list)",
+  "list.get": "(nth i list)",
+  "list.contains": "(if (member value list) t nil)",
+  "list.insert": "(append (subseq list 0 i) (list value) (subseq list i))",
+  "list.remove": "(append (subseq list 0 i) (subseq list (1+ i)))",
+  "str.trim": "(string-trim '(#\\Space #\\Tab #\\Newline) s)",
+  "str.upper": "(string-upcase s)",
+  "str.lower": "(string-downcase s)",
+  "str.repeat": "(format nil \"~v@{~a~:*~}\" n s)",
+};
+
+export const LISP_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.abs": ([x]) => `(abs ${x})`,
+  "math.min": ([a, b]) => `(min ${a} ${b})`,
+  "math.max": ([a, b]) => `(max ${a} ${b})`,
+  "math.sqrt": ([x]) => `(sqrt ${x})`,
+  "math.floor": ([x]) => `(floor ${x})`,
+  "math.floorDiv": ([a, b]) => `(floor ${a} ${b})`,
+  // `substitute` replaces characters, not substrings, so this walks the string
+  // with `search` and copies the pieces into an output string.
+  "str.replace": ([s, from, to]) =>
+    `(with-output-to-string (out) (loop with start = 0 for at = (search ${from} ${s} :start2 start) while at do (write-string (subseq ${s} start at) out) (write-string ${to} out) (setf start (+ at (length ${from}))) finally (write-string (subseq ${s} start) out)))`,
+  "list.sum": ([l]) => `(reduce (function +) ${l})`,
+  "list.sort": ([l]) => `(sort (copy-list ${l}) (function <))`,
+  "list.reverse": ([l]) => `(reverse ${l})`,
+  "list.get": ([l, i]) => `(nth ${i} ${l})`,
+  "list.contains": ([l, v]) => `(if (member ${v} ${l}) t nil)`,
+  "list.insert": ([l, i, v]) =>
+    `(append (subseq ${l} 0 ${i}) (list ${v}) (subseq ${l} ${i}))`,
+  "list.remove": ([l, i]) => `(append (subseq ${l} 0 ${i}) (subseq ${l} (1+ ${i})))`,
+  "str.trim": ([s]) => `(string-trim '(#\\Space #\\Tab #\\Newline) ${s})`,
+  "str.upper": ([s]) => `(string-upcase ${s})`,
+  "str.lower": ([s]) => `(string-downcase ${s})`,
+  "str.repeat": ([s, n]) => `(format nil "~v@{~a~:*~}" ${n} ${s})`,
+};
+
+/**
+ * Free Pascal: lists are `TStringArray`, so text operations are direct and the
+ * numeric ones go through the `Studio*` helpers that convert with StrToFloat.
+ */
+export const PASCAL_API: Record<string, string> = {
+  "math.floorDiv": "Floor(a / b)",
+  "list.sum": "StudioSum(list)",
+  "list.sort": "StudioSortNum(list)",
+  "list.reverse": "StudioReverse(list)",
+  "list.get": "list[Trunc(i)]",
+  "list.contains": "StudioHas(list, value)",
+  "str.trim": "Trim(s)",
+  "str.replace": "StringReplace(s, from, to, [rfReplaceAll])",
+  "str.upper": "UpperCase(s)",
+  "str.lower": "LowerCase(s)",
+  "str.split": "SplitString(s, sep)",
+  "str.join": "StudioJoin(list, sep)",
+  "str.repeat": "DupeString(s, Trunc(n))",
+  "str.charCode": "Ord(s[i + 1]) · strings are 1-based",
+  "str.toNumber": "StrToFloat(s)",
+};
+
+export const PASCAL_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.floorDiv": ([a, b]) => `Floor(${a} / ${b})`,
+  "list.sum": ([l]) => `StudioSum(${l})`,
+  "list.sort": ([l]) => `StudioSortNum(${l})`,
+  "list.reverse": ([l]) => `StudioReverse(${l})`,
+  "list.get": ([l, i]) => `${l}[Trunc(${i})]`,
+  "list.contains": ([l, v]) => `StudioHas(${l}, ${v})`,
+  "str.trim": ([s]) => `Trim(${s})`,
+  "str.replace": ([s, from, to]) => `StringReplace(${s}, ${from}, ${to}, [rfReplaceAll])`,
+  "str.upper": ([s]) => `UpperCase(${s})`,
+  "str.lower": ([s]) => `LowerCase(${s})`,
+  "str.split": ([s, sep]) => `SplitString(${s}, ${sep})`,
+  "str.join": ([l, sep]) => `StudioJoin(${l}, ${sep})`,
+  "str.repeat": ([s, n]) => `DupeString(${s}, Trunc(${n}))`,
+  "str.charCode": ([s, i]) => `Ord(${s}[Trunc(${i}) + 1])`,
+  "str.toNumber": ([s]) => `StrToFloat(${s})`,
+};
+
+/**
+ * C and Cilk: one list model, a counted array of `long long`, reached through
+ * the `studio_list_*` helpers the wrapper writes when a program uses one.
+ */
+export const C_API: Record<string, string> = {
+  "math.floorDiv": "a / b",
+  "list.sum": "studio_list_sum(list)",
+  "list.sort": "studio_list_sort(list)",
+  "list.reverse": "studio_list_reverse(list)",
+  "list.get": "studio_list_get(list, i)",
+  "list.contains": "studio_list_has(list, value)",
+  "str.trim": "studio_trim(s)",
+  "str.replace": "studio_replace(s, from, to)",
+  "str.upper": "studio_upper(s)",
+  "str.lower": "studio_lower(s)",
+  "str.toNumber": "atoll(s)",
+};
+
+export const C_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.floorDiv": ([a, b]) => `((${a}) / (${b}))`,
+  "list.sum": ([l]) => `studio_list_sum(${l})`,
+  "list.sort": ([l]) => `studio_list_sort(${l})`,
+  "list.reverse": ([l]) => `studio_list_reverse(${l})`,
+  "list.get": ([l, i]) => `studio_list_get(${l}, ${i})`,
+  "list.contains": ([l, v]) => `studio_list_has(${l}, ${v})`,
+  "str.trim": ([s]) => `studio_trim(${s})`,
+  "str.replace": ([s, from, to]) => `studio_replace(${s}, ${from}, ${to})`,
+  "str.upper": ([s]) => `studio_upper(${s})`,
+  "str.lower": ([s]) => `studio_lower(${s})`,
+  "str.toNumber": ([s]) => `atoll(${s})`,
+};
+
+/**
+ * Zig: a list is a slice of `i64`; the helpers copy with the page allocator,
+ * the same way `studioConcat` already does for text.
+ */
+export const ZIG_API: Record<string, string> = {
+  "math.floorDiv": "@divTrunc(a, b)",
+  "list.sum": "studioListSum(list)",
+  "list.sort": "studioListSort(list)",
+  "list.reverse": "studioListReverse(list)",
+  "list.get": "studioListGet(list, i)",
+  "list.contains": "studioListHas(list, value)",
+  "str.trim": "std.mem.trim(u8, s, \" \\t\\r\\n\")",
+  "str.replace": "studioReplace(s, from, to)",
+  "str.upper": "studioUpper(s)",
+  "str.lower": "studioLower(s)",
+  "str.toNumber": "std.fmt.parseInt(i64, s, 10)",
+};
+
+export const ZIG_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.floorDiv": ([a, b]) => `@divTrunc(${a}, ${b})`,
+  "list.sum": ([l]) => `studioListSum(${l})`,
+  "list.sort": ([l]) => `studioListSort(${l})`,
+  "list.reverse": ([l]) => `studioListReverse(${l})`,
+  "list.get": ([l, i]) => `studioListGet(${l}, ${i})`,
+  "list.contains": ([l, v]) => `studioListHas(${l}, ${v})`,
+  "str.trim": ([s]) => `studioTrim(${s})`,
+  "str.replace": ([s, from, to]) => `studioReplace(${s}, ${from}, ${to})`,
+  "str.upper": ([s]) => `studioUpper(${s})`,
+  "str.lower": ([s]) => `studioLower(${s})`,
+  "str.toNumber": ([s]) => `(std.fmt.parseInt(i64, ${s}, 10) catch 0)`,
+};
+
+/**
+ * Lean 4: `List.sum`, `String.trim`/`replace`/`toUpper` are core functions, and
+ * sorting goes through the `studioSortInts` helper the wrapper writes.
+ */
+export const LEAN_API: Record<string, string> = {
+  "math.floorDiv": "a / b · Int.ediv",
+  "list.sum": "list.sum",
+  "list.sort": "studioSortInts list",
+  "list.reverse": "list.reverse",
+  "str.trim": "s.trim",
+  "str.replace": "s.replace from to",
+  "str.upper": "s.toUpper",
+  "str.lower": "s.toLower",
+};
+
+export const LEAN_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.floorDiv": ([a, b]) => `(${a} / ${b})`,
+  "list.sum": ([l]) => `(${l}).sum`,
+  "list.sort": ([l]) => `(studioSortInts ${l})`,
+  "list.reverse": ([l]) => `(${l}).reverse`,
+  "str.trim": ([s]) => `(${s}).trim`,
+  "str.replace": ([s, from, to]) => `((${s}).replace ${from} ${to})`,
+  "str.upper": ([s]) => `(${s}).toUpper`,
+  "str.lower": ([s]) => `(${s}).toLower`,
+};
+
+/**
+ * ILE RPG: the built-in functions are `%TRIM`, `%UPPER`, `%LOWER`, `%SCAN` and
+ * `%DIV` (checked against the ILE RPG Reference: `%SCAN` returns 0 when the
+ * string is absent, `%DIV` returns the integer portion of n/m, `%SUBST` is
+ * 1-based, and `%UPPER`/`%LOWER` need 7.2 TR / 7.3 TR10 plus PTFs). A list is deliberately absent: RPG has no dynamic array,
+ * and its fixed-size arrays cannot be returned from a subprocedure, so a node
+ * whose result *is* a list (Sort, Reverse, Insert) has no honest spelling here.
+ * Those nodes stay gated in the registry rather than being faked.
+ */
+export const RPG_API: Record<string, string> = {
+  "math.floorDiv": "%div(a : b)",
+  "str.trim": "%trim(s)",
+  "str.upper": "%upper(s)",
+  "str.lower": "%lower(s)",
+  "str.contains": "%scan(needle : s) > 0",
+};
+
+export const RPG_EMITTERS: Record<string, BuiltinEmitter> = {
+  "math.floorDiv": ([a, b]) => `%div(${a} : ${b})`,
+  "str.trim": ([s]) => `%trim(${s})`,
+  "str.upper": ([s]) => `%upper(${s})`,
+  "str.lower": ([s]) => `%lower(${s})`,
+  "str.contains": ([s, needle]) => `(%scan(${needle} : ${s}) > 0)`,
+  // Character Code is not offered: %CHAR converts numeric data *to* character
+  // data, and no verified ILE RPG built-in returns the ordinal value of a
+  // character, so there is nothing to emit here.
+};
+
 export function attachScriptTargets(
   specs: { id: string; api: Partial<Record<string, string>>; emit: Partial<Record<string, BuiltinEmitter>> }[],
 ): void {
   for (const spec of specs) {
     const lua = LUA_EMITTERS[spec.id];
     const perl = PERL_EMITTERS[spec.id];
+    const bash = BASH_EMITTERS[spec.id];
+    if (bash) {
+      spec.emit.bash = bash;
+      if (BASH_API[spec.id]) spec.api.bash = BASH_API[spec.id];
+    }
+    const lisp = LISP_EMITTERS[spec.id];
+    if (lisp) {
+      spec.emit.lisp = lisp;
+      if (LISP_API[spec.id]) spec.api.lisp = LISP_API[spec.id];
+    }
+    const pascal = PASCAL_EMITTERS[spec.id];
+    if (pascal) {
+      spec.emit.pascal = pascal;
+      if (PASCAL_API[spec.id]) spec.api.pascal = PASCAL_API[spec.id];
+    }
+    const rpg = RPG_EMITTERS[spec.id];
+    if (rpg) {
+      spec.emit.rpg = rpg;
+      if (RPG_API[spec.id]) spec.api.rpg = RPG_API[spec.id];
+    }
+    const lean = LEAN_EMITTERS[spec.id];
+    if (lean) {
+      spec.emit.lean = lean;
+      if (LEAN_API[spec.id]) spec.api.lean = LEAN_API[spec.id];
+    }
+    const zig = ZIG_EMITTERS[spec.id];
+    if (zig) {
+      spec.emit.zig = zig;
+      if (ZIG_API[spec.id]) spec.api.zig = ZIG_API[spec.id];
+    }
+    const c = C_EMITTERS[spec.id];
+    if (c) {
+      spec.emit.c = c;
+      spec.emit.cilk = c;
+      if (C_API[spec.id]) {
+        spec.api.c = C_API[spec.id];
+        spec.api.cilk = C_API[spec.id];
+      }
+    }
     if (lua) {
       spec.emit.lua = lua;
       spec.api.lua = LUA_API[spec.id];

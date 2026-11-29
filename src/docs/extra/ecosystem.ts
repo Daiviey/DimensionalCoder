@@ -7,6 +7,10 @@ import type { DocEntry } from "../types";
  * database/networking entries with regex, files, CLI, crypto and logging.
  */
 export const ECOSYSTEM: Record<LanguageId, DocEntry[]> = {
+  hlsl: [],
+  rpg: [],
+  lean: [],
+  julia: [],
   python: [
     {
       category: "Strings",
@@ -499,6 +503,142 @@ export const ECOSYSTEM: Record<LanguageId, DocEntry[]> = {
       ],
     },
   ],
+  javascript: [
+    {
+      category: "Strings",
+      name: "Regular expressions",
+      signature: "new RegExp · .test · .match · .replace",
+      summary:
+        "JavaScript regular expressions are objects: build one with a literal (`/a+/g`) or `new RegExp(source, flags)`, then `test` for a boolean, `exec`/`match` for captures and `replace` for rewriting.",
+      example:
+        'const pattern = /(\\w+)=(\\w+)/g;\nfor (const match of "a=1 b=2".matchAll(pattern)) {\n  console.log(match[1], match[2]);\n}',
+      notes: [
+        "The `g` flag makes `exec`/`matchAll` iterate; without it only the first match is seen.",
+        "`replace` with a string replaces the first match; use `replaceAll` or a `g` regex for every one.",
+        "A literal regex is compiled once; `new RegExp` inside a loop recompiles.",
+        "Named groups (`(?<year>\\d{4})`) arrive in `match.groups`.",
+        "Escape user text with `RegExp.escape` (or a manual helper) before putting it in a pattern.",
+      ],
+    },
+    {
+      category: "I/O",
+      name: "Files with node:fs",
+      signature: "readFileSync · writeFileSync · readdirSync",
+      summary:
+        "`node:fs` has a synchronous and a promise API for the same operations. Write text with an explicit encoding, and create the directory first — `writeFileSync` does not create parents.",
+      example:
+        'import { mkdirSync, readFileSync, writeFileSync } from "node:fs";\n\nmkdirSync("data", { recursive: true });\nwriteFileSync("data/notes.txt", "hello\\n", "utf8");\nconsole.log(readFileSync("data/notes.txt", "utf8"));',
+      notes: [
+        "Always pass `\"utf8\"`; without it the result is a Buffer.",
+        "`recursive: true` makes `mkdirSync` idempotent.",
+        "Use the `fs/promises` variants in request handlers so the event loop keeps moving.",
+        "`writeFileSync` truncates; write a temp file and rename for atomic updates.",
+        "Paths come from `node:path`, not string concatenation, so Windows separators work.",
+      ],
+    },
+  ],
+  typescript: [
+    {
+      category: "Concepts",
+      name: "Types at the boundary",
+      signature: "unknown · type guard · satisfies",
+      summary:
+        "Data from JSON, HTTP or a form is untrusted. Parse it into `unknown`, narrow it with a type guard, and keep the typed value inside your program. `satisfies` checks a literal against a type without widening it.",
+      example:
+        'type User = { id: number; name: string };\n\nfunction isUser(value: unknown): value is User {\n  const record = value as Record<string, unknown>;\n  return typeof record.id === "number" && typeof record.name === "string";\n}',
+      notes: [
+        "`as` is an assertion, not a check; a guard actually inspects the value.",
+        "`satisfies Config` catches typos while keeping the literal's narrow type.",
+        "Exhaustive `switch` over a union needs a `never` default to fail at compile time.",
+        "Zod and similar validators produce both the check and the type from one schema.",
+        "Enable `noUncheckedIndexedAccess` to make array reads `T | undefined`.",
+      ],
+    },
+    {
+      category: "Tooling",
+      name: "Project references and builds",
+      signature: "tsc -b · composite · declaration",
+      summary:
+        "Large projects split into referenced packages so each one type-checks once. `composite: true` writes declarations and a build graph, and `tsc -b` rebuilds only what changed.",
+      example:
+        '{\n  "compilerOptions": {\n    "composite": true,\n    "declaration": true,\n    "outDir": "dist"\n  },\n  "references": [{ "path": "../shared" }]\n}',
+      notes: [
+        "A referenced project must be `composite` and have its own tsconfig.",
+        "`tsc -b --clean` removes the build outputs and the incremental state.",
+        "Declaration files are what consumers type-check against; keep them in sync with emit.",
+        "Path aliases must be mirrored in the bundler config; tsc alone does not rewrite them.",
+        "`--incremental` caches the last run in `.tsbuildinfo`; commit or ignore it deliberately.",
+      ],
+    },
+  ],
+  php: [
+    {
+      category: "Strings",
+      name: "Regular expressions with preg",
+      signature: "preg_match · preg_replace · preg_split",
+      summary:
+        "PHP's PCRE functions take the pattern as a string with delimiters (`/…/`). `preg_match` fills a matches array, `preg_match_all` collects every match, and `preg_replace` rewrites.",
+      example:
+        'preg_match("/(?P<key>\\w+)=(?P<value>\\w+)/", "a=1", $m);\necho $m["key"] . "=" . $m["value"] . PHP_EOL;\n\necho preg_replace("/\\s+/", " ", "too   much") . PHP_EOL;',
+      notes: [
+        "A delimiter is required; `/`, `#` and `~` are common choices.",
+        "`preg_quote` escapes user text before it goes into a pattern.",
+        "`preg_last_error()` explains a false return (backtrack limit, bad UTF-8).",
+        "Use the `u` modifier for Unicode strings; without it, `.` works on bytes.",
+        "`preg_replace_callback` is the safe way to rewrite with computed replacements.",
+      ],
+    },
+    {
+      category: "Database",
+      name: "PDO and prepared statements",
+      signature: "new PDO · prepare · execute · fetch",
+      summary:
+        "PDO is the built-in database layer: one API for SQLite, MySQL, PostgreSQL and SQL Server. Prepare a statement with placeholders and bind values so the driver escapes them; never interpolate user input into SQL.",
+      example:
+        '$pdo = new PDO("sqlite:" . __DIR__ . "/app.db");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n\n$stmt = $pdo->prepare("select name from users where id = :id");\n$stmt->execute(["id" => 1]);\n$row = $stmt->fetch(PDO::FETCH_ASSOC);',
+      notes: [
+        "`ERRMODE_EXCEPTION` turns database errors into exceptions a Try can catch.",
+        "Named placeholders make a query readable; never build SQL with string concatenation.",
+        "`fetchAll` loads every row into memory; loop over `fetch` for large results.",
+        "A transaction is `beginTransaction` / `commit` / `rollBack` on the connection.",
+        "`PDO::ATTR_EMULATE_PREPARES => false` uses real server-side prepares on MySQL.",
+      ],
+    },
+  ],
+  css: [
+    {
+      category: "Concepts",
+      name: "Flexbox and grid in one line each",
+      signature: "display: flex · display: grid",
+      summary:
+        "Flexbox distributes items along one axis; grid places them on two. `gap` works in both and replaces most margin hacks, and `minmax` plus `auto-fit` makes a responsive card grid without media queries.",
+      example:
+        ".row {\n  display: flex;\n  gap: 1rem;\n  align-items: center;\n}\n\n.cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));\n  gap: 1rem;\n}",
+      notes: [
+        "`flex: 1` is `flex-grow: 1; flex-shrink: 1; flex-basis: 0%`.",
+        "Grid items can overlap with `grid-area`; flex items cannot share a cell.",
+        "`align-items` works on the cross axis, `justify-content` on the main axis.",
+        "`auto-fit` collapses empty tracks; `auto-fill` keeps them.",
+        "A flex item will not shrink below its content unless `min-width: 0` is set.",
+      ],
+    },
+    {
+      category: "Concepts",
+      name: "Transitions and reduced motion",
+      signature: "transition · @media (prefers-reduced-motion)",
+      summary:
+        "A transition animates a property between two states; name only the properties that change, because `transition: all` repaints far more than intended. Honour `prefers-reduced-motion` for anything that moves.",
+      example:
+        ".button {\n  transition: background-color 150ms ease, transform 150ms ease;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  *,\n  *::before,\n  *::after {\n    transition-duration: 0.01ms !important;\n    animation-duration: 0.01ms !important;\n  }\n}",
+      notes: [
+        "Only some properties animate cheaply: `transform` and `opacity` avoid layout work.",
+        "Animating `height: auto` needs `grid-template-rows` or a measured value.",
+        "`will-change` is a hint, not a fix; leaving it on many elements costs memory.",
+        "`prefers-reduced-motion` is a media feature, not a setting JavaScript must read.",
+        "`@starting-style` (newer browsers) animates an element's first appearance.",
+      ],
+    },
+  ],
   lua: [
     {
       category: "Strings",
@@ -745,6 +885,16 @@ export const ECOSYSTEM: Record<LanguageId, DocEntry[]> = {
       ],
     },
   ],
+  swift: [],
+  pascal: [],
+  c: [],
+  cilk: [],
+  zig: [],
+  lisp: [],
+  ruby: [],
+  dart: [],
+  powershell: [],
+  bash: [],
   asm: [
     {
       category: "Concepts",

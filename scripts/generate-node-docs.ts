@@ -8,33 +8,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { BUILTIN_SPECS } from "../src/model/builtins";
 import { NODE_DEFINITIONS } from "../src/model/registry";
-import type { LanguageId, NodeDefinition, PortDef } from "../src/model/types";
+import { LANGUAGE_LABELS, type LanguageId, type NodeDefinition, type PortDef } from "../src/model/types";
+import { LANGUAGE_ORDER } from "../src/codegen/index";
 
-const LANGUAGES: LanguageId[] = [
-  "python",
-  "cpp",
-  "csharp",
-  "go",
-  "rust",
-  "java",
-  "lua",
-  "perl",
-  "sql",
-  "asm",
-];
-
-const LANGUAGE_LABELS: Record<LanguageId, string> = {
-  python: "Python",
-  cpp: "C++",
-  csharp: "C#",
-  go: "Go",
-  rust: "Rust",
-  java: "Java",
-  lua: "Lua",
-  perl: "Perl",
-  sql: "SQL",
-  asm: "Assembly",
-};
+/**
+ * The target list and its labels come from the app itself. A local copy used to
+ * live here, and it silently printed an empty target name for every generator
+ * added after it was written — a node row is only as accurate as the languages
+ * it is filtered by.
+ */
+const LANGUAGES: LanguageId[] = LANGUAGE_ORDER;
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 

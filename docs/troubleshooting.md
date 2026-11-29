@@ -17,6 +17,24 @@ the folder afterwards. If a tool is missing you get a hint instead of a failed b
 | Perl | `perl` | Any Perl 5; `POSIX` is used for floor/ceil. |
 | SQL | `psql` **and** `DATABASE_URL`/`STUDIO_DATABASE_URL` | Set the connection string and restart the app from that shell. |
 | Assembly | Linux + `gcc` | The target is Linux x86-64; use Linux or WSL. |
+| JavaScript | `node` | Node 18+; the generated file is an ES module (`main.mjs`). |
+| TypeScript | `node` + `tsc` | Run compiles with `npx tsc` and runs the result; Check syntax needs a project's compiler options, so it explains that instead. |
+| PHP | `php` | PHP 8.0+; the generated file uses `mixed`, `str_contains` and `array_is_list`. |
+| Ruby | `ruby` | Ruby 3; no gems beyond the imports the file carries. |
+| Dart | `dart` | Dart 3 SDK; `dart run main.dart`. |
+| PowerShell | `pwsh` | PowerShell 7 (Windows PowerShell 5.1 is not enough). |
+| Bash | `bash` | Bash 5; arithmetic is integer-only. |
+| Swift | `swift` | Swift 5; `swift main.swift` runs a single file, and Check syntax is `swiftc -typecheck`. |
+| Pascal | `fpc` | Free Pascal. |
+| C | `cc`, `gcc` or `clang` | C11. |
+| Cilk | `gcc` with Cilk Plus | GCC 5–7 with `-fcilkplus`, or Intel's compiler; without it the file is ordinary C apart from `cilk_for`. |
+| Zig | `zig` | Zig 0.11+. |
+| Lisp | `sbcl` | Steel Bank Common Lisp. |
+| HLSL | `fxc` | Ships with the Windows SDK; Check syntax compiles `ps_5_0`, and Run has no shader to draw. |
+| RPG | — | IBM i (`CRTBNDRPG`) or an RPGLE cross-compiler; Check syntax is a 28-rule review, not a compile. |
+| Lean 4 | `lean` | Install with elan; Check syntax typechecks, and `lean --run` executes. |
+| Julia | `julia` | Julia 1.x; Check syntax parses the file with `Meta.parseall` without running it. |
+| CSS | — | Nothing to run: the browser applies the stylesheet. |
 
 Toolchain detection runs when the app starts. If you install a compiler while the app is open, restart
 it.
@@ -38,9 +56,6 @@ keeps failing, check `py -3 --version` in a terminal.
 
 ## Lua and Perl specifics
 
-- **Samples overlap and open off-screen?** They should not: loading one tidies the graph once React
-  Flow has measured the nodes and then frames the whole graph. If a canvas still looks cramped, press
-  **Organize** or `F` (fit view).
 - **Lua `1 / 0` is `inf` in the language but an error in DimensionalCoder.** A Divide node goes through
   `dc_div`, so it raises like Python does and a Try catches it. Write a Raw Code node if you want the
   language's own infinity.
@@ -97,11 +112,19 @@ Click a diagnostic to centre its node.
 
 **Check syntax** is a manual action in the Problems panel. It writes the generated target to a temporary
 folder and runs the real syntax check without executing it: `py_compile`, `g++ -fsyntax-only`,
-`dotnet build`, `go build`, `rustc --emit=metadata`, `javac`, Lua `luac -p` (or `loadfile`) or `perl -c`. SQL is not
-parsed by a database just for a check, and the Assembly target is Linux-only.
+`dotnet build`, `go build`, `rustc --emit=metadata`, `javac`, `node --check`, `php -l`, `ruby -c`,
+`dart analyze`, `bash -n`, the PowerShell parser, `swiftc -typecheck`, `fpc`, `cc -fsyntax-only`,
+`zig ast-check`, SBCL's reader, `luac -p` (or `loadfile`), `perl -c`, `fxc -T ps_5_0` for HLSL,
+`lean main.lean` and Julia's `Meta.parseall`. RPG has no local compiler, so it is reviewed against 28
+documented rules and the result is labelled a review. TypeScript needs the project's compiler options
+and CSS has no checker, so both say so; SQL is not parsed by a database just for a check, and the
+Assembly target is Linux-only.
 
 ## Canvas and app
 
+- **Samples overlap and open off-screen?** They should not: loading one tidies the graph once React
+  Flow has measured the nodes and then frames the whole graph. If a canvas still looks cramped, press
+  **Organize** or `F` (fit view).
 - **Search rings nothing.** Every word you type has to appear in the node's name, in one of the values
   it holds, or in its type. One word at a time is easier; `×` clears the query, and loading another
   graph or preset clears it too.

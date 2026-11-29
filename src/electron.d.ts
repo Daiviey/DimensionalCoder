@@ -45,6 +45,14 @@ export interface DesktopSyntaxRequest {
 export interface DesktopSyntaxResult {
   /** False when no compiler/parser for this target is installed or applicable. */
   checked: boolean;
+  /**
+   * "review" when the target has no compiler on this machine and the result is a
+   * rules review of the file rather than a compile. Targets with a toolchain
+   * leave it unset.
+   */
+  mode?: "compile" | "review";
+  /** Rule violations found by a review; empty or absent for a compile. */
+  issues?: { rule: string; line: number; message: string; severity: "error" | "warning" }[];
   ok: boolean;
   command?: string;
   stdout: string;
@@ -70,6 +78,10 @@ export interface DesktopToolchains {
   go: string | null;
   rust: string | null;
   java: string | null;
+  lua: string | null;
+  /** Lean 4, resolved from ~/.elan/bin when elan installed it. */
+  lean: string | null;
+  perl: string | null;
   sql: string | null;
   asm: string | null;
   platform: string;

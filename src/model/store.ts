@@ -681,7 +681,9 @@ export const useStudio = create<StudioState>()(
       loadPreset: (presetId) => {
         const preset = PRESETS.find((entry) => entry.id === presetId);
         if (!preset) return;
-        const language = get().language;
+        // A language tour is written for one target, so loading it also picks
+        // that target; the building-block samples follow the current one.
+        const language = preset.language ?? get().language;
         // Preset ids are local, so every load gets fresh node ids and the wires
         // follow their nodes to the new ones.
         const ids = new Map<string, string>();
@@ -707,6 +709,7 @@ export const useStudio = create<StudioState>()(
           ...historyPatch(s),
           nodes,
           edges,
+          language,
           search: "",
           // The canvas lays the graph out from its wires once the nodes know
           // their own size; the authored positions are only a starting point.

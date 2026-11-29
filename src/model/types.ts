@@ -7,9 +7,27 @@ export type LanguageId =
   | "go"
   | "rust"
   | "java"
+  | "javascript"
+  | "typescript"
+  | "php"
+  | "ruby"
+  | "dart"
+  | "powershell"
+  | "bash"
+  | "swift"
+  | "pascal"
+  | "c"
+  | "cilk"
+  | "zig"
+  | "lisp"
   | "lua"
   | "perl"
   | "sql"
+  | "hlsl"
+  | "css"
+  | "rpg"
+  | "lean"
+  | "julia"
   | "asm";
 
 export type PortType =
@@ -76,6 +94,9 @@ export type NodeKind =
   | "return"
   | "raise"
   | "try"
+  | "switch"
+  | "assert"
+  | "exit"
   | "group";
 
 export interface NodeDefinition {
@@ -108,6 +129,12 @@ export interface NodeDefinition {
   defaults?: Record<string, string>;
   /** text fields to render and edit on the node body */
   fields?: FieldDef[];
+  /**
+   * Element type a standard-library node's list result holds. Java needs it to
+   * write `List<String>` for Split Text, where an untyped list would default to
+   * numbers and fail to compile.
+   */
+  outputElement?: PortType;
   /** whether the node participates in exec (flow) sequencing */
   isStatement?: boolean;
   /**
@@ -168,6 +195,10 @@ export const H = {
   execOutBody: "execOutBody",
   execOutCatch: "execOutCatch",
   execOutFinally: "execOutFinally",
+  execOutCase0: "execOutCase0",
+  execOutCase1: "execOutCase1",
+  execOutCase2: "execOutCase2",
+  execOutDefault: "execOutDefault",
   dataIn: (port: string) => `in-${port}`,
   dataOut: (port: string) => `out-${port}`,
 } as const;
@@ -179,9 +210,27 @@ export const LANGUAGE_LABELS: Record<LanguageId, string> = {
   go: "Go",
   rust: "Rust",
   java: "Java",
+  javascript: "JavaScript",
+  typescript: "TypeScript",
+  php: "PHP",
+  ruby: "Ruby",
+  dart: "Dart",
+  powershell: "PowerShell",
+  bash: "Bash",
+  swift: "Swift",
+  pascal: "Pascal",
+  c: "C",
+  cilk: "Cilk",
+  zig: "Zig",
+  lisp: "Lisp",
   lua: "Lua",
   perl: "Perl",
   sql: "SQL (PostgreSQL)",
+  hlsl: "HLSL (pixel shader)",
+  css: "CSS (stylesheet)",
+  rpg: "RPG (ILE free-form)",
+  lean: "Lean 4",
+  julia: "Julia",
   asm: "Assembly (x86-64)",
 };
 
@@ -193,9 +242,27 @@ export const LANGUAGE_FILES: Record<LanguageId, string> = {
   go: "main.go",
   rust: "main.rs",
   java: "Main.java",
+  javascript: "main.mjs",
+  typescript: "main.ts",
+  php: "index.php",
+  ruby: "main.rb",
+  dart: "main.dart",
+  powershell: "main.ps1",
+  bash: "main.sh",
+  swift: "main.swift",
+  pascal: "main.pas",
+  c: "main.c",
+  cilk: "main.cilk.c",
+  zig: "main.zig",
+  lisp: "main.lisp",
   lua: "main.lua",
   perl: "main.pl",
   sql: "main.sql",
+  hlsl: "main.hlsl",
+  css: "styles.css",
+  rpg: "main.rpgle",
+  lean: "main.lean",
+  julia: "main.jl",
   asm: "main.s",
 };
 
@@ -207,8 +274,26 @@ export const LANGUAGE_NOTES: Record<LanguageId, string> = {
   go: "Go program — go run main.go",
   rust: "Single-file Rust program — rustc main.rs",
   java: "Single-file Java program — javac Main.java && java Main",
+  javascript: "ES module for Node — node main.mjs (browser: use a <script type=\"module\">)",
+  typescript: "TypeScript module — npx tsc main.ts --target es2022 && node main.js",
+  php: "PHP 8 CLI script — php index.php (prints outside <?php are browser output)",
+  ruby: "Ruby 3 script — ruby main.rb; no build step.",
+  dart: "Dart 3 program — dart run main.dart",
+  powershell: "PowerShell 7 script — pwsh main.ps1",
+  bash: "Bash 5 script — bash main.sh; arithmetic is integer-only.",
+  swift: "Swift 5 program — swift main.swift (or swiftc main.swift -o main).",
+  pascal: "Free Pascal program — fpc main.pas (whole numbers only).",
+  c: "C11 program — cc -std=c11 main.c -o main (whole numbers and text).",
+  cilk: "Cilk Plus program — cc -fcilkplus main.cilk.c -o main (needs a Cilk-enabled compiler).",
+  zig: "Zig 0.11+ program — zig run main.zig (integers only).",
+  lisp: "Common Lisp — sbcl --script main.lisp (numbers, text and procedures).",
   lua: "Lua 5.3+ script — lua main.lua; no build step.",
   perl: "Perl 5 script — perl main.pl; no build step.",
   sql: "PostgreSQL PL/pgSQL — run in psql; output appears as NOTICE lines.",
+  hlsl: "HLSL pixel shader — Check syntax compiles ps_5_0 with fxc from the Windows SDK; a shader has no program to run.",
+  css: "Stylesheet — link it with <link rel=\"stylesheet\"> or @import it; no program runs.",
+  rpg: "ILE RPG free-form — runs on IBM i; there is no local compiler, so Run and Check syntax say so instead of pretending.",
+  lean: "Lean 4 — lean main.lean (elan/lake); Check syntax uses the local lean when it is installed.",
+  julia: "Julia 1.x program — julia main.jl; no build step.",
   asm: "Linux x86-64, GAS syntax — gcc -nostdlib main.s -o main",
 };

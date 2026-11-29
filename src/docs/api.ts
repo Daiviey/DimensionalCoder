@@ -428,6 +428,32 @@ const CORE: Record<LanguageId, DocEntry[]> = {
       example: "rustc main.rs && ./main",
     },
   ],
+  css: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "styles.css · <link rel=\"stylesheet\">",
+      summary:
+        "Nothing runs: a stylesheet is read by the browser and applied to the document. This target writes the graph's declarations as custom properties inside `:root`, so every value is available as `var(--name)`.",
+      example: ":root {\n  --gap: 8px;\n  --total: calc(2 + 3);\n}",
+    },
+    {
+      category: "Language",
+      name: "Imports",
+      signature: '@import url("theme.css");',
+      summary:
+        "An Import node becomes `@import`, which must precede every rule except `@charset` and `@layer`. Anything that is not an `@import` is written as a comment and reported.",
+      example: '@import url("theme.css");\n\n:root {\n  --gap: 8px;\n}',
+    },
+    {
+      category: "Math",
+      name: "Arithmetic needs calc",
+      signature: "calc(a + b)",
+      summary:
+        "CSS has no expressions outside `calc()`, so the generator wraps every arithmetic node. Each variable reference is `var(--name)`, which makes the output composable with hand-written rules.",
+      example: ":root {\n  --gap: 8px;\n  --double: calc(var(--gap) * 2);\n  --offset: calc(var(--double) - 4px);\n}",
+    },
+  ],
   asm: [
     {
       category: "Language",
@@ -578,6 +604,297 @@ const CORE: Record<LanguageId, DocEntry[]> = {
       signature: "javac Main.java && java Main",
       summary: `File: ${LANGUAGE_FILES.java}. The generated class is public, so the file must be named Main.java. Any JDK 8 or newer compiles it.`,
       example: "javac Main.java && java Main",
+    },
+  ],
+  javascript: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.mjs · node main.mjs",
+      summary:
+        "The generated file is an ES module. The Start node becomes its first statement; imports sit above it and functions below it, in the order Node needs them.",
+      example: 'console.log("hello");',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "console.log(value)",
+      summary:
+        "console.log writes any value and a newline. Lists and records are printed through a helper so they read like Python's, while numbers, text and booleans print directly.",
+      example: "console.log(42);\nconsole.log([1, 2, 3]);",
+    },
+    {
+      category: "Language",
+      name: "Declarations",
+      signature: "let name = value; · const name = value;",
+      summary:
+        "The generator writes `let` for a declared variable, because a graph may assign to it again later. `const` would be tighter for values that never change and is a safe manual edit.",
+      example: 'let count = 0;\ncount += 1;\nlet label = "items";',
+    },
+  ],
+  typescript: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.ts · npx tsc main.ts --target es2022",
+      summary:
+        "The generated file is a TypeScript module: JavaScript with annotations on function parameters and return values. Declarations use `let` with an inferred type so a variable may change type the way it can in the source graph.",
+      example: 'function greet(name: string): string {\n  return `hello ${name}`;\n}\n\nconsole.log(greet("studio"));',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "console.log(value)",
+      summary:
+        "console.log writes any value and a newline. The list/record formatter is typed, so `strict` accepts the generated helper without casts.",
+      example: "console.log(42);\nconsole.log([1, 2, 3]);",
+    },
+    {
+      category: "Concepts",
+      name: "Function signatures carry types",
+      signature: "function name(a: number): number",
+      summary:
+        "A Function node's parameter and return types come from the graph's port types: number maps to number, text to string, a list to number[], a record to Record<string, unknown>.`, A function with no return port is typed void.",
+      example: "function double(value: number): number {\n  return value * 2;\n}",
+    },
+  ],
+  php: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "index.php · php index.php",
+      summary:
+        "The generated file opens with `<?php` and `declare(strict_types=1);`, then runs top to bottom. Variables carry their `$` sigil and text is joined with `.`.",
+      example: '<?php\n\ndeclare(strict_types=1);\n\n$name = "studio";\necho "hello {$name}" . PHP_EOL;',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "echo value . PHP_EOL",
+      summary:
+        "The Print node becomes `echo`, which keeps text unquoted the way Python's print does. Lists and records go through a formatter so they read as [3, 1, 2] instead of PHP's Array.",
+      example: "echo 42 . PHP_EOL;\necho dc_show([1, 2, 3]) . PHP_EOL;",
+    },
+    {
+      category: "Language",
+      name: "Arrays and text",
+      signature: "[1, 2, 3] · 'a' . 'b'",
+      summary:
+        "A list literal is a PHP array; the same type also serves as a dictionary. Concatenation uses `.`, and a list grows with array_merge because `+` on arrays is a key union, not an append.",
+      example: '$items = [1, 2, 3];\n$items = array_merge($items, [4]);\n$label = "count: " . count($items);',
+    },
+  ],
+  swift: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.swift · swift main.swift",
+      summary:
+        "Swift runs top-level code in a file named `main.swift`. The Start node becomes the first statement, functions are collected above it, and braces close every block.",
+      example: 'import Foundation\n\nvar total = 2 + 3\nprint(total)',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "print(value)",
+      summary:
+        "The Print node becomes `print`. Lists and dictionaries go through `studioShow`, because Swift's own printing puts quotes around every string.",
+      example: 'print("hello")\nprint(studioShow([3, 1, 2]))',
+    },
+  ],
+  pascal: [
+    {
+      category: "Language",
+      name: "Program structure",
+      signature: "program Main; · var · begin … end.",
+      summary:
+        "A Pascal program declares its variables in a `var` block, then runs the statements between `begin` and `end.`. Declare nodes become assignments to variables the generator hoists into that block.",
+      example: 'program Main;\n\n{$mode objfpc}{$H+}\n\nuses SysUtils, Math;\n\nvar\n  total: Double;\n\nbegin\n  total := 2 + 3;\n  writeln(total);\nend.',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "writeln(value)",
+      summary:
+        "The Print node becomes `writeln`. Numbers go through `StudioNum` so a whole number prints as `5` rather than Pascal's `5.0000000000000000E+000`.",
+      example: "writeln(StudioNum(5));",
+    },
+  ],
+  c: [
+    {
+      category: "Language",
+      name: "Program structure",
+      signature: "int main(void) · #include <stdio.h>",
+      summary:
+        "C runs from `main`. The Start node becomes the body of `main`, functions are declared with prototypes above it, and every value has a concrete type: numbers are `long long`, text is `const char *` and a boolean is `int`.",
+      example: "#include <stdio.h>\n\nint main(void) {\n    long long total = 2 + 3;\n    printf(\"%lld\\n\", total);\n    return 0;\n}",
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "printf(\"%lld\\n\", value)",
+      summary:
+        "The Print node becomes `printf` with the format that matches the value: `%lld` for a whole number, `%s` for text and `%d` for a boolean.",
+      example: 'printf("%s\\n", "hello");\nprintf("%lld\\n", 42LL);',
+    },
+  ],
+  cilk: [
+    {
+      category: "Concurrency",
+      name: "cilk_for",
+      signature: "cilk_for (long long i = 0; i < n; i++)",
+      summary:
+        "Cilk adds parallel loops to C. A counted For writes `cilk_for` when the step is 1, which lets the runtime divide the iterations across workers; every other loop stays an ordinary `for`.",
+      example: "#include <cilk/cilk.h>\n\ncilk_for (long long i = 0; i < 8; i++) {\n    printf(\"%lld\\n\", i);\n}",
+    },
+    {
+      category: "Tooling",
+      name: "Compiling a Cilk file",
+      signature: "cc -fcilkplus main.cilk.c -o main",
+      summary:
+        "A Cilk file needs a compiler with Cilk Plus support (GCC 5–7 with `-fcilkplus`, or Intel's compiler). Without it the file is still valid C except for `cilk_for` and the header.",
+      example: "cc -fcilkplus -O2 main.cilk.c -o main",
+    },
+  ],
+  zig: [
+    {
+      category: "Language",
+      name: "Program structure",
+      signature: "pub fn main() void · const std = @import(\"std\");",
+      summary:
+        "Zig runs from `main`. The Start node becomes its body, functions are written above it, and every value is typed: whole numbers are `i64`, text is `[]const u8` and a boolean is `bool`.",
+      example: 'const std = @import("std");\n\npub fn main() void {\n    var total: i64 = 2 + 3;\n    std.debug.print("{d}\\n", .{total});\n}',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: 'std.debug.print("{d}\\n", .{value})',
+      summary:
+        "The Print node becomes `std.debug.print` with the format that matches the value: `{d}` for a whole number, `{s}` for text and `{}` for a boolean. Zig's format strings are checked at compile time.",
+      example: 'std.debug.print("{s}\\n", .{"hello"});\nstd.debug.print("{d}\\n", .{42});',
+    },
+  ],
+  lisp: [
+    {
+      category: "Language",
+      name: "Forms and blocks",
+      signature: "(defparameter x 5) · (progn … ) · (format t \"~a~%\" x)",
+      summary:
+        "Lisp code is a sequence of forms. A block is a form that opens two parens — the operator and a `progn` — so every construct closes with `))`. Declarations are `defparameter`, later writes are `setq`.",
+      example:
+        '(defparameter total (+ 2 3))\n(format t "~a~%" total)\n(if (> total 4) (progn (format t "large~%")) (progn (format t "small~%")))',
+    },
+    {
+      category: "Language",
+      name: "Numbers and printing",
+      signature: "(+ a b) · (mod a b) · (format t \"~a~%\" value)",
+      summary:
+        "Arithmetic is prefix and exact. `mod` follows the divisor's sign like Python's `%`; `/` produces an exact rational rather than a float. `format` with `~a~%` prints a value and a newline.",
+      example: '(format t "~a~%" (mod 17 5))\n(format t "~a~%" (/ 7 2))',
+    },
+  ],
+  ruby: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.rb · ruby main.rb",
+      summary:
+        "Ruby runs top to bottom. The Start node becomes the first statement of the file, functions are collected above it, and blocks close with `end`.",
+      example: 'puts "hello"',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "puts value",
+      summary:
+        "puts writes a value and a newline. Lists and hashes print through `studio_show`, so they read the way Python prints them.",
+      example: "puts 42\nputs studio_show([1, 2, 3])",
+    },
+    {
+      category: "Language",
+      name: "Variables and blocks",
+      signature: "name = value · if cond … end",
+      summary:
+        "Assignment needs no keyword and returns the value. Blocks end with `end`, so the generator writes `end` for If, While, For Each, Function and Try alike.",
+      example: 'count = 0\ncount += 1\nif count > 0\n  puts "non-empty"\nend',
+    },
+  ],
+  dart: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.dart · dart run main.dart",
+      summary:
+        "Dart needs a `main()` entry point, which the generated file provides; the Start node's statements run inside it and functions are written above.",
+      example: 'void main() {\n  print("hello");\n}',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "print(value)",
+      summary:
+        "print writes a value and a newline. Lists and maps go through `studioShow`, because Dart prints strings with double quotes inside a list.",
+      example: "print(42);\nprint(studioShow([1, 2, 3]));",
+    },
+    {
+      category: "Concepts",
+      name: "dynamic declarations",
+      signature: "dynamic name = value;",
+      summary:
+        "The generator declares variables `dynamic` so a name may hold a number and later text, exactly as the source graph allows. Function parameters are dynamic for the same reason.",
+      example: "dynamic count = 0;\ncount += 1;\nprint(count);",
+    },
+  ],
+  powershell: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.ps1 · pwsh main.ps1",
+      summary:
+        "A script runs top to bottom. Variables carry `$`, comparisons are operators (`-eq`, `-gt`, …) and blocks close with `}`.",
+      example: '$name = "studio"\nWrite-Output "hello $name"',
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "Write-Output value",
+      summary:
+        "Write-Output sends a value down the pipeline. Lists and hashtables print through `StudioShow`, so they read as Python prints them.",
+      example: "Write-Output 42\nWrite-Output (StudioShow @(1, 2, 3))",
+    },
+    {
+      category: "Concepts",
+      name: "Comparisons are words",
+      signature: "-eq · -ne · -lt · -gt · -and · -or",
+      summary:
+        "PowerShell spells comparisons as operators instead of symbols; the generator maps each graph comparison onto the matching word and writes `-and`/`-or`/`-not` for the logical nodes.",
+      example: "if ($count -gt 0 -and $count -lt 10) {\n    Write-Output 'in range'\n}",
+    },
+  ],
+  bash: [
+    {
+      category: "Language",
+      name: "Program entry",
+      signature: "main.sh · bash main.sh",
+      summary:
+        "The generated script starts with a shebang and `set -u`. Start's statements run top to bottom; functions are declared above them and return through stdout.",
+      example: "#!/usr/bin/env bash\nset -u\n\necho \"hello\"",
+    },
+    {
+      category: "I/O",
+      name: "Write to stdout",
+      signature: "echo value",
+      summary:
+        "echo writes its arguments and a newline. Bash has no typed values, so a boolean prints as 1 or 0 rather than True or False.",
+      example: "echo 42\necho \"hello\"",
+    },
+    {
+      category: "Math",
+      name: "Integer arithmetic only",
+      signature: "$(( a + b ))",
+      summary:
+        "Every arithmetic node becomes an arithmetic expansion, which works on whole numbers. Division truncates and there is no floating point; a decimal literal is reported and truncated.",
+      example: "total=$(( 2 + 3 ))\nrest=$(( 17 % 5 ))\necho $total $rest",
     },
   ],
   lua: [
@@ -808,6 +1125,296 @@ const CORE: Record<LanguageId, DocEntry[]> = {
       signature: "psql -f main.sql",
       summary: `File: ${LANGUAGE_FILES.sql}. Run it against any PostgreSQL 11+ database. The script creates no tables and drops nothing; it only declares variables and prints NOTICE lines.`,
       example: "psql -d postgres -f main.sql",
+    },
+  ],
+  hlsl: [
+    {
+      category: "Language",
+      name: "Shader entry point",
+      signature: "float4 main(float2 uv : TEXCOORD0) : SV_Target",
+      summary:
+        "A shader has no console: the generated file is one pixel shader that runs once per covered pixel and returns its colour. The Start node's statements are the body of main, and the coordinate is available as uv.",
+      example:
+        "float4 main(float2 uv : TEXCOORD0) : SV_Target\n{\n    return float4(uv.x, uv.y, 0.0, 1.0);\n}",
+    },
+    {
+      category: "Language",
+      name: "The output colour",
+      signature: "float4 color = float4(0.0, 0.0, 0.0, 1.0);",
+      summary:
+        "Because there is no Print, the shader returns a colour: color is declared at the top of main, the graph accumulates into it, and main returns it. Assign or Augment the variable named color to decide what the pixel shows.",
+      example: "color += 0.25;\ncolor = shade;",
+    },
+    {
+      category: "Language",
+      name: "Values and types",
+      signature: "float · bool",
+      summary:
+        "Numbers are float and comparisons are bool; there is no text, list or record in this target, so those nodes are hidden from the palette and reported if a graph still carries them.",
+      example: "float shade = (0.25 + 0.5);\nbool bright = (shade > 0.5);",
+    },
+    {
+      category: "Language",
+      name: "Conditionals",
+      signature: "if (condition) { } else { }",
+      summary:
+        "Exactly like C: parenthesised condition, braces around each branch. A shader branches per pixel, so the If node is the usual way to pick a colour.",
+      example: "if (shade > 0.5) {\n    color += 0.1;\n} else {\n    color += 0.05;\n}",
+    },
+    {
+      category: "Language",
+      name: "Loops",
+      signature: "for (int i = 0; i < n; i++) · while with a guard",
+      summary:
+        "Loops must terminate for a shader compiler to unroll or bound them. A counted loop is the C-style for; a While is emitted with an iteration guard of 1024 passes so it can never hang a draw call.",
+      example:
+        "for (int i = 0; i < 4; i++) {\n    color += float4(0.01, 0.01, 0.01, 0.0);\n}",
+    },
+    {
+      category: "Functions",
+      name: "Functions",
+      signature: "float name(float a, float b) { … }",
+      summary:
+        "A Function node becomes a float helper above main and is called by name. Parameters take their type from the values the graph passes, and every path returns a value.",
+      example: "float luminance(float r, float g, float b) {\n    return ((r * 0.3) + (g * 0.6));\n}",
+    },
+    {
+      category: "Math",
+      name: "Remainder",
+      signature: "fmod(a, b)",
+      summary:
+        "The canvas's Modulo node uses fmod, because HLSL's % operator is integer-only and the canvas's numbers are floats.",
+      example: "float rest = fmod(0.75, 0.4);",
+    },
+    {
+      category: "Language",
+      name: "Comments",
+      signature: "// comment",
+      summary: "The Comment node writes a // line, which the compiler ignores.",
+      example: "// shade the left half\ncolor = float4(uv.x, 0.0, 0.0, 1.0);",
+    },
+    {
+      category: "Language",
+      name: "Not offered for this target",
+      signature: "no Print · no Import · no lists · no records · no errors · no text",
+      summary:
+        "A shader has no output stream, no packages, no container values and no exceptions, so Print, Import, list, record, Raise, Try and text nodes are removed from the palette for this target.",
+      example: "// accumulate into color instead of printing",
+    },
+    {
+      category: "Language",
+      name: "Build",
+      signature: "dxc /T ps_5_0 /E main main.hlsl",
+      summary: `File: ${LANGUAGE_FILES.hlsl}. Check syntax compiles it as ps_5_0 with fxc, which ships in the Windows SDK and is found automatically; dxc or a game engine's shader pipeline can build it too (dxc promotes ps_5_0 to 6.0). A shader is drawn by a host, so Run has no program to execute.`,
+      example: "fxc -T ps_5_0 -E main main.hlsl -Fo main.cso",
+    },
+  ],
+  rpg: [
+    {
+      category: "Language",
+      name: "Free-form program",
+      signature: "**free",
+      summary: `File: ${LANGUAGE_FILES.rpg}. The file opens with **free, which switches the whole member to free-form, and every statement below it is written without columns.`,
+      example: "**free\n// ILE RPG\ndsply 'hello';",
+    },
+    {
+      category: "Language",
+      name: "Declarations",
+      signature: "dcl-s name int(20);",
+      summary:
+        "A Declare node is a dcl-s line with its type: int(20) for a number, varchar(256) for text, ind for a boolean. RPG declares in a section rather than inside a statement, so each scope gets its own: the program's at the top of the member, a procedure's directly after its end-pi, which makes it local to that procedure. The initialising assignment stays where the node was.",
+      example: "dcl-s total int(20);\ndcl-s tag varchar(256);\ndcl-s ready ind;",
+    },
+    {
+      category: "Language",
+      name: "Printing",
+      signature: "dsply value;",
+      summary:
+        "Print is the DSPLY opcode. It wants character data, so a number is converted with %char on the way in.",
+      example: "dsply %char(total);\ndsply tag;",
+    },
+    {
+      category: "Language",
+      name: "Conditionals and loops",
+      signature: "if (c); … endif; · dow (c); … enddo; · for i = 1 to 3 by 1; … endfor;",
+      summary:
+        "Each construct has its own closer: endif, enddo and endfor. dow tests before every pass, and a counted loop is the free-form for with a start, an end and a step.",
+      example: "if (total > 4);\n  dsply 'more than four';\nelse;\n  dsply 'four or less';\nendif;",
+    },
+    {
+      category: "Functions",
+      name: "Subprocedures",
+      signature: "dcl-proc name export; dcl-pi *n int(20); … end-pi; … end-proc;",
+      summary:
+        "A Function node becomes a subprocedure: dcl-proc opens it, dcl-pi declares the return type and the parameters, and end-proc closes it. Call Function calls it by name.",
+      example: "dcl-proc twice export;\n  dcl-pi *n int(20);\n    n int(20);\n  end-pi;\n  return (n * 2);\nend-proc;",
+    },
+    {
+      category: "Math",
+      name: "Remainder",
+      signature: "%rem(a: b)",
+      summary:
+        "The canvas's Modulo node becomes the %rem built-in, whose two operands are separated by a colon; RPG has no % operator.",
+      example: "dcl-s rest int(20);\nrest = %rem(17: 5);",
+    },
+    {
+      category: "Language",
+      name: "Not offered for this target",
+      signature: "no lists · no records · no exceptions · no for-each · no packages",
+      summary:
+        "This target has no list or record value, no exception handling the canvas can model, no iterable and no module system, so those nodes are removed from the palette and reported if a graph still carries them.",
+      example: "// numbers, text, branches, loops and subprocedures only",
+    },
+    {
+      category: "Language",
+      name: "Build",
+      signature: "CRTRPGMOD / RPGLE cross-compiler",
+      summary: `File: ${LANGUAGE_FILES.rpg}. ILE RPG is compiled by IBM i itself, or by a cross-compiler such as the RPGLE cross-compiler. Neither is on a typical workstation, so Check syntax and Run explain that instead of pretending the file was compiled.`,
+      example: "// on IBM i: CRTBNDRPG PGM(MYPGM) SRCFILE(MYLIB/QRPGLESRC)",
+    },
+  ],
+  lean: [
+    {
+      category: "Language",
+      name: "Program block",
+      signature: "def main : IO Unit := do",
+      summary: `File: ${LANGUAGE_FILES.lean}. The Start node's statements are the body of main, a do block in IO, which is where IO.println may run. Blocks end by indentation rather than by a token.`,
+      example: "def main : IO Unit := do\n  IO.println 5",
+    },
+    {
+      category: "Language",
+      name: "Declarations and assignment",
+      signature: "let mut x : Int := 0 · x := 1",
+      summary:
+        "A Declare node is `let mut` with the type the value shows; a later write is `:=`. Numbers are Int (Float where the graph writes a decimal), text is String and a boolean is Bool.",
+      example: "let mut total : Int := 5\ntotal := total + 1",
+    },
+    {
+      category: "Language",
+      name: "Printing",
+      signature: "IO.println (value)",
+      summary:
+        "Print writes a line with IO.println. Text prints as its own characters, a number as its digits and a boolean as true or false.",
+      example: "IO.println (\"hello lean\")",
+    },
+    {
+      category: "Language",
+      name: "Conditionals and loops",
+      signature: "if c then … else … · while c do … · for i in [0:3] do …",
+      summary:
+        "if/then/else, `while … do` and `for … in … do` all work inside a do block. A list is walked with `for item in items do`, and a counted loop uses Lean's range: a start and a stop.",
+      example: "for i in [0:3] do\n  IO.println i",
+    },
+    {
+      category: "Functions",
+      name: "Functions",
+      signature: "def name (n : Int) : Int := Id.run do … return n",
+      summary:
+        "A studio Function is pure, so it is `Id.run do`: the same do notation run in the identity monad, with an explicit return for the value. Call Function applies it, and every path of a typed function returns.",
+      example: "def twice (n : Int) : Int := Id.run do\n  return n * 2",
+    },
+    {
+      category: "Language",
+      name: "Lists and text",
+      signature: "[1, 2, 3] · List Int · s ++ t · s.length",
+      summary:
+        "A list literal is `[1, 2, 3]` typed List Int (or List String), for-each walks it, `++` joins two strings and `.length` measures a string or a list.",
+      example: "let mut xs : List Int := [1, 2, 3]\nIO.println (xs.length)",
+    },
+    {
+      category: "Language",
+      name: "Not offered for this target",
+      signature: "no records · no mutable fields · no exceptions · no context managers",
+      summary:
+        "A record, a field write, a throw/catch pair and a context manager have no spelling in this target, so those nodes are removed from the palette and reported if a graph still carries them.",
+      example: "-- numbers, text, lists, branches, loops and defs",
+    },
+    {
+      category: "Language",
+      name: "Build",
+      signature: "lean main.lean",
+      summary: `File: ${LANGUAGE_FILES.lean}. Check syntax runs \`lean main.lean\`, which typechecks the module without running it, and says so when Lean is not installed (elan install leanprover/lean4:stable). \`lean --run main.lean\` executes the program itself.`,
+      example: "lean main.lean",
+    },
+  ],
+  julia: [
+    {
+      category: "Language",
+      name: "Program file",
+      signature: "# Julia 1.x · main.jl",
+      summary: `File: ${LANGUAGE_FILES.julia}. Julia runs a file from the top down: the Start node's statements execute in order, and every Function node is written above them so the definitions exist before they are called. Blocks close with \`end\`.`,
+      example: "total = 2 + 3\nprintln(total)",
+    },
+    {
+      category: "Language",
+      name: "Declarations and assignment",
+      signature: "name = value · name += value",
+      summary:
+        "A Declare node is a plain assignment; Julia infers the type from the value and a variable may change type later. A later write is the same assignment, and a compound write uses +=, -=, *= or /=. A missing value is nothing.",
+      example: "total = 5\ntotal += 1\nprintln(total)",
+    },
+    {
+      category: "I/O",
+      name: "Printing",
+      signature: "println(value)",
+      summary:
+        "Print writes a line with println. Numbers and text print as their own characters; a boolean prints as true or false and a list or record is rendered the way Python prints it, through the studio_show helper the generator writes when a Print needs it.",
+      example: "println(\"hello julia\")\nprintln([1, 2, 3])",
+    },
+    {
+      category: "Language",
+      name: "Conditionals and loops",
+      signature: "if cond … end · while cond … end · for i in (1):(1):(3) … end",
+      summary:
+        "If is `if cond … else … end` (Julia also has `elseif`), a loop is `while cond … end`, a counted loop is `for i in (start):(step):(stop)` with an inclusive stop, and For Each is `for item in items`. Break is `break` and continue is `continue`; both blocks close with `end`.",
+      example: "for i in (1):(1):(3)\n    println(i)\nend",
+    },
+    {
+      category: "Functions",
+      name: "Functions",
+      signature: "function name(params)\n    …\nend",
+      summary:
+        "A Function node is a `function`, its parameters are untyped names, and a `return` writes the value. Julia returns the last expression of a body as well, but the canvas always makes the return explicit where the graph has one.",
+      example: "function twice(n)\n    return n * 2\nend",
+    },
+    {
+      category: "Data Structures",
+      name: "Lists and records",
+      signature: "[1, 2, 3] · Dict{String, Any}(\"key\" => value)",
+      summary:
+        "A list literal is a Vector with 1-based indexes; the canvas counts from 0, so Get, Set, Slice and the text helpers add one to the index and the helpers clamp a range that runs past the end. Append is push!, Sort and Reverse return a copy, and a record is a Dict{String, Any} read and written through a string key.",
+      example: "items = [1, 2, 3]\npush!(items, 4)\nprintln(sum(items))",
+    },
+    {
+      category: "Strings",
+      name: "Text",
+      signature: "uppercase · strip · occursin · string(a, b) · split · join",
+      summary:
+        "Julia's Base string functions cover the whole text chapter: uppercase/lowercase, strip, replace, occursin (needle first), startswith/endswith, split and join. Concatenation of two values is `string(a, b)`, length is `length(s)`, and the character, substring and index operations go through studio_ helpers because Julia counts from 1 and slices inclusively.",
+      example: "println(string(\"hello \", \"julia\"))\nprintln(join(String.(split(\"a,b\", \",\")), \"-\"))",
+    },
+    {
+      category: "Errors",
+      name: "Errors",
+      signature: "try … catch error … finally … end · error(\"message\")",
+      summary:
+        "Raise throws an ErrorException with Base.error(message) — qualified because a Catch variable is often named error, and unqualified `error(…)` inside that block would call the bound exception. Try becomes `try … catch error … finally … end`, where the catch name is the bound exception, and a bare Raise rethrows it.",
+      example: "try\n    error(\"boom\")\ncatch error\n    println(error)\nend",
+    },
+    {
+      category: "Language",
+      name: "Not offered for this target",
+      signature: "no context managers",
+      summary:
+        "Julia has no `with` statement to nest a body in, so the With node is removed from the palette for this target and a graph that already carries one reports it.",
+      example: "# lists, records, exceptions, imports and text are all available",
+    },
+    {
+      category: "Language",
+      name: "Build",
+      signature: "julia main.jl",
+      summary: `File: ${LANGUAGE_FILES.julia}. Run executes \`julia --startup-file=no main.jl\`, and Check syntax parses the file with Julia's own parser (Meta.parseall) without running it, so a syntax error is reported without side effects. Both need \`julia\` on PATH and say how to install it when it is missing.`,
+      example: "julia main.jl",
     },
   ],
 };

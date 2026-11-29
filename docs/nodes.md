@@ -3,7 +3,7 @@
 Generated from `src/model/registry.ts` and `src/model/builtins.ts` by `npm run docs:nodes`.
 Do not edit by hand — change the catalog and regenerate.
 
-The catalog holds **89 nodes**: 47 structural nodes in 9 domains, and 42 standard-library operations generated from the built-in table.
+The catalog holds **102 nodes**: 50 structural nodes in 9 domains, and 52 standard-library operations generated from the built-in table.
 
 ## How to read a node
 
@@ -18,19 +18,22 @@ The catalog holds **89 nodes**: 47 structural nodes in 9 domains, and 42 standar
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
 | **Start**<br>Entry point where execution begins. | `flow.start` | # program starts here | — | — | Statement | all targets |
-| **If**<br>Run a branch only when a condition is true. | `flow.if` | if condition:<br>&nbsp;&nbsp;&nbsp;&nbsp;...<br>else:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Condition (boolean) | — | Statement | all targets |
-| **While**<br>Repeat a body while a condition stays true. | `flow.while` | while condition:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Condition (boolean) | — | Statement | all targets |
-| **For Each**<br>Run a body once for every item of a value. | `flow.foreach` | for item in items:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Over (any) | — | Statement | all targets |
-| **Function**<br>Define a reusable, named block of statements. | `flow.func` | def name(params):<br>&nbsp;&nbsp;&nbsp;&nbsp;... | — | — | Statement | all targets |
+| **If**<br>Run a branch only when a condition is true. | `flow.if` | if condition:<br>&nbsp;&nbsp;&nbsp;&nbsp;...<br>else:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Condition (boolean) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **While**<br>Repeat a body while a condition stays true. | `flow.while` | while condition:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Condition (boolean) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **For Each**<br>Run a body once for every item of a value. | `flow.foreach` | for item in items:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | Over (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), Lean 4, Julia, Assembly (x86-64) |
+| **Function**<br>Define a reusable, named block of statements. | `flow.func` | def name(params):<br>&nbsp;&nbsp;&nbsp;&nbsp;... | — | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 | **With**<br>Run a block inside a context manager. | `flow.with` | with header:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | — | — | Statement | Python |
-| **Return**<br>End a function and hand a value back. | `flow.return` | return value | Value (any) | — | Statement | all targets |
+| **Return**<br>End a function and hand a value back. | `flow.return` | return value | Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 | **Comment**<br>Add an explanatory note to the generated code. | `flow.comment` | # text | — | — | Statement | all targets |
-| **Expression**<br>Run an expression for its effect, such as a method call. | `flow.expr` | value | Value (any) | — | Statement | all targets |
-| **Break**<br>Leave the enclosing loop immediately. | `flow.break` | break | — | — | Statement | all targets |
-| **Continue**<br>Skip to the next iteration of the enclosing loop. | `flow.continue` | continue | — | — | Statement | all targets |
-| **Raise**<br>Report an error and stop the current path. | `flow.raise` | raise value | Value (any), Cause (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **Try**<br>Run a block and handle an error it raises. | `flow.try` | try:<br>&nbsp;&nbsp;&nbsp;&nbsp;...<br>except error as e:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | — | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **Import**<br>Bring a library into the generated program. | `flow.import` | import module | — | — | Statement | all targets |
+| **Expression**<br>Run an expression for its effect, such as a method call. | `flow.expr` | value | Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Break**<br>Leave the enclosing loop immediately. | `flow.break` | break | — | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Continue**<br>Skip to the next iteration of the enclosing loop. | `flow.continue` | continue | — | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Raise**<br>Report an error and stop the current path. | `flow.raise` | raise value | Value (any), Cause (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia |
+| **Try**<br>Run a block and handle an error it raises. | `flow.try` | try:<br>&nbsp;&nbsp;&nbsp;&nbsp;...<br>except error as e:<br>&nbsp;&nbsp;&nbsp;&nbsp;... | — | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia, Pascal |
+| **Switch**<br>Run the branch whose Case matches a value. | `flow.switch` | switch value:<br>&nbsp;&nbsp;&nbsp;&nbsp;case a:<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...<br>&nbsp;&nbsp;&nbsp;&nbsp;default:<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;... | Value (string), Case 1 (string), Case 2 (string), Case 3 (string) | — | Statement | C, C++, C#, Java, JavaScript, TypeScript, Dart, Go, Swift, PowerShell |
+| **Assert**<br>Stop with an error when a condition is false. | `flow.assert` | assert condition | Condition (boolean), Message (string) | — | Statement | Python, C++, C#, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, Bash |
+| **Exit**<br>Stop the whole program with an exit code. | `flow.exit` | sys.exit(0) | Exit code (number) | — | Statement | Python, C++, C#, Rust, Java, JavaScript, TypeScript, PHP, Ruby, PowerShell, Lua, Perl, Bash |
+| **Import**<br>Bring a library into the generated program. | `flow.import` | import module | — | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), CSS (stylesheet), Lean 4, Julia, Assembly (x86-64) |
 | **Raw Code**<br>Insert verbatim source code that passes through unchanged. | `flow.raw` | # written exactly as it appears | — | — | Statement | all targets |
 | **Group**<br>Compose several nodes into one collapsible block. | `flow.group` | — | — | — | Value | all targets |
 
@@ -48,18 +51,18 @@ The catalog holds **89 nodes**: 47 structural nodes in 9 domains, and 42 standar
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
 | **Number**<br>A numeric constant such as 42 or 3.14. | `lit.number` | 42 | — | Value (number) | Value | all targets |
-| **String**<br>A text constant such as "hello". | `lit.string` | "text" | — | Value (string) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **Boolean**<br>A true/false constant. | `lit.boolean` | True | — | Value (boolean) | Value | all targets |
-| **Nothing**<br>The absence of a value (None/null/nil). | `lit.null` | None | — | Value (any) | Value | all targets |
-| **Object**<br>A keyed record built from values. | `lit.object` | {"key": value} | Value 1 (any), Value 2 (any), Value 3 (any), Value 4 (any), Value 5 (any), Value 6 (any), Value 7 (any), Value 8 (any) | Object (object) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **Set Property**<br>Write a named field of a value. | `value.set` | obj.field = value | Object (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
+| **String**<br>A text constant such as "hello". | `lit.string` | "text" | — | Value (string) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), RPG (ILE free-form), Lean 4, Julia |
+| **Boolean**<br>A true/false constant. | `lit.boolean` | True | — | Value (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Nothing**<br>The absence of a value (None/null/nil). | `lit.null` | None | — | Value (any) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), Julia, Assembly (x86-64) |
+| **Object**<br>A keyed record built from values. | `lit.object` | {"key": value} | Value 1 (any), Value 2 (any), Value 3 (any), Value 4 (any), Value 5 (any), Value 6 (any), Value 7 (any), Value 8 (any) | Object (object) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia |
+| **Set Property**<br>Write a named field of a value. | `value.set` | obj.field = value | Object (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia |
 
 ## Data Structures
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Set Item**<br>Write a value into a list or record by index or key. | `list.set` | items[index] = value | List / Object (any), Index / Key (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
-| **List**<br>A list literal of values. | `list.literal` | [1, 2, 3] | — | List (list) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
+| **Set Item**<br>Write a value into a list or record by index or key. | `list.set` | items[index] = value | List / Object (any), Index / Key (any), Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia |
+| **List**<br>A list literal of values. | `list.literal` | [1, 2, 3] | — | List (list) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), Lean 4, Julia |
 
 ## Math
 
@@ -69,41 +72,41 @@ The catalog holds **89 nodes**: 47 structural nodes in 9 domains, and 42 standar
 | **Subtract**<br>Subtracts Right from Left (a - b). | `math.sub` | a - b | Left (number), Right (number) | Result (number) | Value | all targets |
 | **Multiply**<br>Multiplies two numbers (a * b). | `math.mul` | a * b | Left (number), Right (number) | Result (number) | Value | all targets |
 | **Divide**<br>Divides Left by Right (a / b). | `math.div` | a / b | Left (number), Right (number) | Result (number) | Value | all targets |
-| **Modulo**<br>Remainder of Left / Right (a % b). | `math.mod` | a % b | Left (number), Right (number) | Result (number) | Value | all targets |
+| **Modulo**<br>Remainder of Left / Right (a % b). | `math.mod` | a % b | Left (number), Right (number) | Result (number) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 | **Negate**<br>Flips the sign of a number (-a). | `math.neg` | -value | Value (number) | Result (number) | Value | all targets |
 
 ## Logic
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Equal**<br>True when Left equals Right (a == b). | `logic.eq` | a == b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **Not Equal**<br>True when Left differs from Right (a != b). | `logic.neq` | a != b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **Less Than**<br>True when Left is less than Right (a < b). | `logic.lt` | a < b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **Less or Equal**<br>True when Left is at most Right (a <= b). | `logic.lte` | a <= b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **Greater Than**<br>True when Left is greater than Right (a > b). | `logic.gt` | a > b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **Greater or Equal**<br>True when Left is at least Right (a >= b). | `logic.gte` | a >= b | Left (any), Right (any) | Result (boolean) | Value | all targets |
-| **And**<br>True when both inputs are true (a and b). | `logic.and` | a and b | Left (boolean), Right (boolean) | Result (boolean) | Value | all targets |
-| **Or**<br>True when either input is true (a or b). | `logic.or` | a or b | Left (boolean), Right (boolean) | Result (boolean) | Value | all targets |
-| **Not**<br>Inverts a Boolean (not a). | `logic.not` | not value | Value (boolean) | Result (boolean) | Value | all targets |
+| **Equal**<br>True when Left equals Right (a == b). | `logic.eq` | a == b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Not Equal**<br>True when Left differs from Right (a != b). | `logic.neq` | a != b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Less Than**<br>True when Left is less than Right (a < b). | `logic.lt` | a < b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Less or Equal**<br>True when Left is at most Right (a <= b). | `logic.lte` | a <= b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Greater Than**<br>True when Left is greater than Right (a > b). | `logic.gt` | a > b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Greater or Equal**<br>True when Left is at least Right (a >= b). | `logic.gte` | a >= b | Left (any), Right (any) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **And**<br>True when both inputs are true (a and b). | `logic.and` | a and b | Left (boolean), Right (boolean) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Or**<br>True when either input is true (a or b). | `logic.or` | a or b | Left (boolean), Right (boolean) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Not**<br>Inverts a Boolean (not a). | `logic.not` | not value | Value (boolean) | Result (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 
 ## I/O
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Print**<br>Write a value to standard output. | `io.print` | print(value) | Value (any) | — | Statement | all targets |
+| **Print**<br>Write a value to standard output. | `io.print` | print(value) | Value (any) | — | Statement | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 
 ## Functions
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Call Function**<br>Invoke a named function with arguments. | `call.fn` | name(arg0, arg1) | Arg 0 (any), Arg 1 (any) | Result (any) | Value | all targets |
-| **Length**<br>Length/size of a list or string. | `call.len` | len(value) | Value (any) | Length (number) | Value | all targets |
+| **Call Function**<br>Invoke a named function with arguments. | `call.fn` | name(arg0, arg1) | Arg 0 (any), Arg 1 (any) | Result (any) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
+| **Length**<br>Length/size of a list or string. | `call.len` | len(value) | Value (any) | Length (number) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), Lean 4, Julia, Assembly (x86-64) |
 
 ## Strings
 
 | Node | id | Writes | Inputs | Outputs | Role | Targets |
 |---|---|---|---|---|---|---|
-| **Concatenate**<br>Join two strings end to end. | `str.concat` | a + b | Left (string), Right (string) | Result (string) | Value | Python, C++, C#, Go, Rust, Java, Lua, Perl, SQL |
+| **Concatenate**<br>Join two strings end to end. | `str.concat` | a + b | Left (string), Right (string) | Result (string) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), RPG (ILE free-form), Lean 4, Julia |
 
 ## Math (standard library)
 
@@ -119,10 +122,21 @@ Returns the absolute value of the input: negative values become positive, positi
 - **Go**: `max(x, -x) · Go 1.21+`
 - **Rust**: `i64::abs(x)`
 - **Java**: `Math.abs(x)`
+- **JavaScript**: `Math.abs(x)`
+- **TypeScript**: `Math.abs(x)`
+- **PHP**: `abs(x)`
+- **Ruby**: `x.abs`
+- **Dart**: `x.abs()`
+- **PowerShell**: `[Math]::Abs(x)`
+- **Bash**: `$(( x < 0 ? -x : x ))`
+- **Swift**: `abs(x)`
+- **Pascal**: `Abs(x)`
+- **Lisp**: `(abs x)`
 - **Lua**: `math.abs(x)`
 - **Perl**: `abs(x)`
-- **SQL**: `abs(x)`
-- **Assembly**: `branchless negate/select`
+- **SQL (PostgreSQL)**: `abs(x)`
+- **Julia**: `abs(x)`
+- **Assembly (x86-64)**: `branchless negate/select`
 
 ### `fn.math.min` — Minimum
 
@@ -136,10 +150,21 @@ Compares the two inputs and returns the smaller one. Useful for clamping and for
 - **Go**: `min(a, b) · Go 1.21+`
 - **Rust**: `i64::min(a, b)`
 - **Java**: `Math.min(a, b)`
+- **JavaScript**: `Math.min(a, b)`
+- **TypeScript**: `Math.min(a, b)`
+- **PHP**: `min(a, b)`
+- **Ruby**: `[a, b].min`
+- **Dart**: `math.min(a, b)`
+- **PowerShell**: `[Math]::Min(a, b)`
+- **Bash**: `$(( a < b ? a : b ))`
+- **Swift**: `min(a, b)`
+- **Pascal**: `Min(a, b)`
+- **Lisp**: `(min a b)`
 - **Lua**: `math.min(a, b)`
 - **Perl**: `a < b ? a : b`
-- **SQL**: `least(a, b)`
-- **Assembly**: `cmp + cmovg`
+- **SQL (PostgreSQL)**: `least(a, b)`
+- **Julia**: `min(a, b)`
+- **Assembly (x86-64)**: `cmp + cmovg`
 
 ### `fn.math.max` — Maximum
 
@@ -153,10 +178,21 @@ Compares the two inputs and returns the larger one. The counterpart of Minimum.
 - **Go**: `max(a, b) · Go 1.21+`
 - **Rust**: `i64::max(a, b)`
 - **Java**: `Math.max(a, b)`
+- **JavaScript**: `Math.max(a, b)`
+- **TypeScript**: `Math.max(a, b)`
+- **PHP**: `max(a, b)`
+- **Ruby**: `[a, b].max`
+- **Dart**: `math.max(a, b)`
+- **PowerShell**: `[Math]::Max(a, b)`
+- **Bash**: `$(( a > b ? a : b ))`
+- **Swift**: `max(a, b)`
+- **Pascal**: `Max(a, b)`
+- **Lisp**: `(max a b)`
 - **Lua**: `math.max(a, b)`
 - **Perl**: `a > b ? a : b`
-- **SQL**: `greatest(a, b)`
-- **Assembly**: `cmp + cmovl`
+- **SQL (PostgreSQL)**: `greatest(a, b)`
+- **Julia**: `max(a, b)`
+- **Assembly (x86-64)**: `cmp + cmovl`
 
 ### `fn.math.pow` — Power
 
@@ -170,10 +206,20 @@ Computes base raised to exponent. Integer targets use integer exponentiation; fl
 - **Go**: `math.Pow(float64(base), float64(exp))`
 - **Rust**: `i64::pow(base, exp as u32)`
 - **Java**: `(long) Math.pow(base, exp)`
+- **JavaScript**: `base ** exp`
+- **TypeScript**: `base ** exp`
+- **PHP**: `base ** exp`
+- **Ruby**: `base ** exp`
+- **Dart**: `math.pow(base, exp)`
+- **PowerShell**: `[Math]::Pow(base, exp)`
+- **Bash**: `$(( base ** exp ))`
+- **Swift**: `pow(base, exp)`
+- **Pascal**: `Power(base, exp)`
 - **Lua**: `base ^ exp`
 - **Perl**: `base ** exp`
-- **SQL**: `power(base::double precision, exp::double precision)::bigint`
-- **Assembly**: `__pow runtime helper`
+- **SQL (PostgreSQL)**: `power(base::double precision, exp::double precision)::bigint`
+- **Julia**: `base^exp`
+- **Assembly (x86-64)**: `__pow runtime helper`
 
 ### `fn.math.sqrt` — Square Root
 
@@ -187,10 +233,20 @@ Returns the non-negative square root. Targets with only integer types truncate t
 - **Go**: `math.Sqrt(float64(x))`
 - **Rust**: `(x as f64).sqrt() as i64`
 - **Java**: `(long) Math.sqrt(x)`
+- **JavaScript**: `Math.sqrt(x)`
+- **TypeScript**: `Math.sqrt(x)`
+- **PHP**: `sqrt(x)`
+- **Ruby**: `Math.sqrt(x)`
+- **Dart**: `math.sqrt(x)`
+- **PowerShell**: `[Math]::Sqrt(x)`
+- **Swift**: `sqrt(x)`
+- **Pascal**: `Sqrt(x)`
+- **Lisp**: `(sqrt x)`
 - **Lua**: `math.sqrt(x)`
 - **Perl**: `sqrt(x)`
-- **SQL**: `floor(sqrt(x::double precision))::bigint`
-- **Assembly**: `not available (no FPU path)`
+- **SQL (PostgreSQL)**: `floor(sqrt(x::double precision))::bigint`
+- **Julia**: `sqrt(x)`
+- **Assembly (x86-64)**: `not available (no FPU path)`
 
 ### `fn.math.floor` — Floor
 
@@ -204,10 +260,21 @@ Rounds the value down to the nearest integer. Integer values are returned unchan
 - **Go**: `math.Floor(float64(x))`
 - **Rust**: `(x as f64).floor() as i64`
 - **Java**: `(long) Math.floor(x)`
+- **JavaScript**: `Math.floor(x)`
+- **TypeScript**: `Math.floor(x)`
+- **PHP**: `floor(x)`
+- **Ruby**: `x.floor`
+- **Dart**: `x.floor()`
+- **PowerShell**: `[Math]::Floor(x)`
+- **Bash**: `integer arithmetic has no fractions`
+- **Swift**: `x.rounded(.down)`
+- **Pascal**: `Floor(x)`
+- **Lisp**: `(floor x)`
 - **Lua**: `math.floor(x)`
 - **Perl**: `POSIX::floor(x)`
-- **SQL**: `floor(x)::bigint`
-- **Assembly**: `identity (integers only)`
+- **SQL (PostgreSQL)**: `floor(x)::bigint`
+- **Julia**: `floor(Int, x)`
+- **Assembly (x86-64)**: `identity (integers only)`
 
 ### `fn.math.ceil` — Ceiling
 
@@ -221,10 +288,20 @@ Rounds the value up to the nearest integer. Integer values are returned unchange
 - **Go**: `math.Ceil(float64(x))`
 - **Rust**: `(x as f64).ceil() as i64`
 - **Java**: `(long) Math.ceil(x)`
+- **JavaScript**: `Math.ceil(x)`
+- **TypeScript**: `Math.ceil(x)`
+- **PHP**: `ceil(x)`
+- **Ruby**: `x.ceil`
+- **Dart**: `x.ceil()`
+- **PowerShell**: `[Math]::Ceiling(x)`
+- **Bash**: `integer arithmetic has no fractions`
+- **Swift**: `x.rounded(.up)`
+- **Pascal**: `Ceil(x)`
 - **Lua**: `math.ceil(x)`
 - **Perl**: `POSIX::ceil(x)`
-- **SQL**: `ceil(x)::bigint`
-- **Assembly**: `identity (integers only)`
+- **SQL (PostgreSQL)**: `ceil(x)::bigint`
+- **Julia**: `ceil(Int, x)`
+- **Assembly (x86-64)**: `identity (integers only)`
 
 ### `fn.math.round` — Round
 
@@ -238,10 +315,20 @@ Rounds to the nearest integer using the target's default rounding rule. Integer 
 - **Go**: `math.Round(float64(x))`
 - **Rust**: `(x as f64).round() as i64`
 - **Java**: `Math.round(x)`
+- **JavaScript**: `Math.round(x)`
+- **TypeScript**: `Math.round(x)`
+- **PHP**: `round(x)`
+- **Ruby**: `x.round`
+- **Dart**: `x.round()`
+- **PowerShell**: `[Math]::Round(x)`
+- **Bash**: `integer arithmetic has no fractions`
+- **Swift**: `x.rounded()`
+- **Pascal**: `Round(x)`
 - **Lua**: `math.floor(x + 0.5) · no round() in Lua`
 - **Perl**: `POSIX::floor(x + 0.5)`
-- **SQL**: `round(x)::bigint`
-- **Assembly**: `identity (integers only)`
+- **SQL (PostgreSQL)**: `round(x)::bigint`
+- **Julia**: `round(Int, x)`
+- **Assembly (x86-64)**: `identity (integers only)`
 
 ### `fn.math.clamp` — Clamp
 
@@ -255,10 +342,20 @@ Returns the value limited to the inclusive range between Minimum and Maximum. Us
 - **Go**: `min(max(x, low), high)`
 - **Rust**: `x.clamp(low, high)`
 - **Java**: `Math.max(low, Math.min(high, x))`
+- **JavaScript**: `Math.max(low, Math.min(x, high))`
+- **TypeScript**: `Math.max(low, Math.min(x, high))`
+- **PHP**: `max(low, min(x, high))`
+- **Ruby**: `[[x, low].max, high].min`
+- **Dart**: `x.clamp(low, high)`
+- **PowerShell**: `[Math]::Max(low, [Math]::Min(x, high))`
+- **Bash**: `$(( x < low ? low : (x > high ? high : x) ))`
+- **Swift**: `min(max(x, low), high)`
+- **Pascal**: `Min(Max(x, low), high)`
 - **Lua**: `math.max(low, math.min(x, high))`
 - **Perl**: `nested ternary`
-- **SQL**: `least(greatest(x, low), high)`
-- **Assembly**: `cmp + cmov (composed)`
+- **SQL (PostgreSQL)**: `least(greatest(x, low), high)`
+- **Julia**: `clamp(x, low, high)`
+- **Assembly (x86-64)**: `cmp + cmov (composed)`
 
 ### `fn.math.floorDiv` — Floor Divide
 
@@ -272,10 +369,26 @@ Divides Left by Right and floors the result: Python's `a // b`. Targets with int
 - **Go**: `math.Floor(float64(a) / float64(b))`
 - **Rust**: `(a as f64 / b as f64).floor() as i64`
 - **Java**: `Math.floorDiv(a, b)`
+- **JavaScript**: `Math.floor(a / b)`
+- **TypeScript**: `Math.floor(a / b)`
+- **PHP**: `(int) floor(a / b)`
+- **Ruby**: `a.div(b)`
+- **Dart**: `(a / b).floor()`
+- **PowerShell**: `[Math]::Floor(a / b)`
+- **Bash**: `$(( a / b ))`
+- **Swift**: `((a) / (b)).rounded(.down)`
+- **Pascal**: `Floor(a / b)`
+- **C**: `a / b`
+- **Cilk**: `a / b`
+- **Zig**: `@divTrunc(a, b)`
+- **Lisp**: `(floor a b)`
 - **Lua**: `a // b · Lua 5.3+`
 - **Perl**: `POSIX::floor(a / b)`
-- **SQL**: `floor(a::double precision / b::double precision)::bigint`
-- **Assembly**: `idiv truncates; not offered`
+- **SQL (PostgreSQL)**: `floor(a::double precision / b::double precision)::bigint`
+- **RPG (ILE free-form)**: `%div(a : b)`
+- **Lean 4**: `a / b · Int.ediv`
+- **Julia**: `fld(a, b)`
+- **Assembly (x86-64)**: `idiv truncates; not offered`
 
 ### `fn.math.matMul` — Matrix Multiply
 
@@ -284,6 +397,7 @@ Arithmetic · parameters: Left (number), Right (number) · returns: Result (numb
 Python's matrix-multiplication operator, `a @ b`, used by numpy, mathutils and similar libraries. Only the Python target can express it: the other targets have no matrix type, so they report the node instead of guessing.
 
 - **Python**: `a @ b · numpy arrays, mathutils matrices`
+- **Julia**: `a * b`
 
 ### `fn.math.bitOr` — Bitwise Or
 
@@ -297,10 +411,20 @@ Sets every bit that is set in either value: `a | b`. On Python's dictionaries an
 - **Go**: `a \| b`
 - **Rust**: `a \| b`
 - **Java**: `a \| b`
+- **JavaScript**: `a \| b`
+- **TypeScript**: `a \| b`
+- **PHP**: `a \| b`
+- **Ruby**: `a \| b`
+- **Dart**: `a \| b`
+- **PowerShell**: `a -bor b`
+- **Bash**: `$(( a \| b ))`
+- **Swift**: `a \| b`
+- **Pascal**: `a or b`
 - **Lua**: `a \| b · Lua 5.3+`
 - **Perl**: `a \| b`
-- **SQL**: `a \| b`
-- **Assembly**: `popq · orq · pushq`
+- **SQL (PostgreSQL)**: `a \| b`
+- **Julia**: `a \| b`
+- **Assembly (x86-64)**: `popq · orq · pushq`
 
 ### `fn.math.bitAnd` — Bitwise And
 
@@ -314,10 +438,20 @@ Keeps every bit that is set in both values: `a & b`. The usual way to test a bit
 - **Go**: `a & b`
 - **Rust**: `a & b`
 - **Java**: `a & b`
+- **JavaScript**: `a & b`
+- **TypeScript**: `a & b`
+- **PHP**: `a & b`
+- **Ruby**: `a & b`
+- **Dart**: `a & b`
+- **PowerShell**: `a -band b`
+- **Bash**: `$(( a & b ))`
+- **Swift**: `a & b`
+- **Pascal**: `a and b`
 - **Lua**: `a & b · Lua 5.3+`
 - **Perl**: `a & b`
-- **SQL**: `a & b`
-- **Assembly**: `popq · andq · pushq`
+- **SQL (PostgreSQL)**: `a & b`
+- **Julia**: `a & b`
+- **Assembly (x86-64)**: `popq · andq · pushq`
 
 ### `fn.math.bitXor` — Bitwise Xor
 
@@ -331,10 +465,20 @@ Keeps every bit that is set in one value but not both: `a ^ b`. PostgreSQL spell
 - **Go**: `a ^ b`
 - **Rust**: `a ^ b`
 - **Java**: `a ^ b`
+- **JavaScript**: `a ^ b`
+- **TypeScript**: `a ^ b`
+- **PHP**: `a ^ b`
+- **Ruby**: `a ^ b`
+- **Dart**: `a ^ b`
+- **PowerShell**: `a -bxor b`
+- **Bash**: `$(( a ^ b ))`
+- **Swift**: `a ^ b`
+- **Pascal**: `a xor b`
 - **Lua**: `a ~ b · Lua 5.3+`
 - **Perl**: `a ^ b`
-- **SQL**: `a # b`
-- **Assembly**: `popq · xorq · pushq`
+- **SQL (PostgreSQL)**: `a # b`
+- **Julia**: `xor(a, b)`
+- **Assembly (x86-64)**: `popq · xorq · pushq`
 
 ### `fn.math.shiftLeft` — Shift Left
 
@@ -348,10 +492,20 @@ Shifts every bit left, which multiplies by two per step: `a << b`. Languages who
 - **Go**: `a << b`
 - **Rust**: `a << b as u32`
 - **Java**: `a << (int) b`
+- **JavaScript**: `a << b`
+- **TypeScript**: `a << b`
+- **PHP**: `a << b`
+- **Ruby**: `a << b`
+- **Dart**: `a << b`
+- **PowerShell**: `a -shl b`
+- **Bash**: `$(( a << b ))`
+- **Swift**: `a << b`
+- **Pascal**: `a shl b`
 - **Lua**: `a << b · Lua 5.3+`
 - **Perl**: `a << b`
-- **SQL**: `a << b`
-- **Assembly**: `popq · shlq %cl`
+- **SQL (PostgreSQL)**: `a << b`
+- **Julia**: `a << b`
+- **Assembly (x86-64)**: `popq · shlq %cl`
 
 ### `fn.math.shiftRight` — Shift Right
 
@@ -365,10 +519,20 @@ Shifts every bit right, keeping the sign, which halves the value per step: `a >>
 - **Go**: `a >> b`
 - **Rust**: `a >> b as u32`
 - **Java**: `a >> (int) b`
+- **JavaScript**: `a >> b`
+- **TypeScript**: `a >> b`
+- **PHP**: `a >> b`
+- **Ruby**: `a >> b`
+- **Dart**: `a >> b`
+- **PowerShell**: `a -shr b`
+- **Bash**: `$(( a >> b ))`
+- **Swift**: `a >> b`
+- **Pascal**: `a shr b`
 - **Lua**: `a >> b · Lua 5.3+`
 - **Perl**: `a >> b`
-- **SQL**: `a >> b`
-- **Assembly**: `popq · sarq %cl`
+- **SQL (PostgreSQL)**: `a >> b`
+- **Julia**: `a >> b`
+- **Assembly (x86-64)**: `popq · sarq %cl`
 
 ## Strings (standard library)
 
@@ -384,10 +548,26 @@ Returns the text with every letter converted to upper case. Digits, punctuation 
 - **Go**: `strings.ToUpper(s)`
 - **Rust**: `s.to_uppercase()`
 - **Java**: `s.toUpperCase()`
+- **JavaScript**: `s.toUpperCase()`
+- **TypeScript**: `s.toUpperCase()`
+- **PHP**: `strtoupper(s)`
+- **Ruby**: `s.upcase`
+- **Dart**: `s.toUpperCase()`
+- **PowerShell**: `s.ToUpper()`
+- **Bash**: `${s^^}`
+- **Swift**: `s.uppercased()`
+- **Pascal**: `UpperCase(s)`
+- **C**: `studio_upper(s)`
+- **Cilk**: `studio_upper(s)`
+- **Zig**: `studioUpper(s)`
+- **Lisp**: `(string-upcase s)`
 - **Lua**: `string.upper(s)`
 - **Perl**: `uc(s)`
-- **SQL**: `upper(s)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `upper(s)`
+- **RPG (ILE free-form)**: `%upper(s)`
+- **Lean 4**: `s.toUpper`
+- **Julia**: `uppercase(s)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.lower` — To Lower Case
 
@@ -401,10 +581,26 @@ Returns the text with every letter converted to lower case. Useful for case-inse
 - **Go**: `strings.ToLower(s)`
 - **Rust**: `s.to_lowercase()`
 - **Java**: `s.toLowerCase()`
+- **JavaScript**: `s.toLowerCase()`
+- **TypeScript**: `s.toLowerCase()`
+- **PHP**: `strtolower(s)`
+- **Ruby**: `s.downcase`
+- **Dart**: `s.toLowerCase()`
+- **PowerShell**: `s.ToLower()`
+- **Bash**: `${s,,}`
+- **Swift**: `s.lowercased()`
+- **Pascal**: `LowerCase(s)`
+- **C**: `studio_lower(s)`
+- **Cilk**: `studio_lower(s)`
+- **Zig**: `studioLower(s)`
+- **Lisp**: `(string-downcase s)`
 - **Lua**: `string.lower(s)`
 - **Perl**: `lc(s)`
-- **SQL**: `lower(s)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `lower(s)`
+- **RPG (ILE free-form)**: `%lower(s)`
+- **Lean 4**: `s.toLower`
+- **Julia**: `lowercase(s)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.trim` — Trim
 
@@ -418,10 +614,26 @@ Strips spaces, tabs and newlines from both ends of the text. The usual first ste
 - **Go**: `strings.TrimSpace(s)`
 - **Rust**: `s.trim().to_string()`
 - **Java**: `s.trim()`
+- **JavaScript**: `s.trim()`
+- **TypeScript**: `s.trim()`
+- **PHP**: `trim(s)`
+- **Ruby**: `s.strip`
+- **Dart**: `s.trim()`
+- **PowerShell**: `s.Trim()`
+- **Bash**: `$(studio_trim s)`
+- **Swift**: `s.trimmingCharacters(in: .whitespacesAndNewlines)`
+- **Pascal**: `Trim(s)`
+- **C**: `studio_trim(s)`
+- **Cilk**: `studio_trim(s)`
+- **Zig**: `std.mem.trim(u8, s, " \t\r\n")`
+- **Lisp**: `(string-trim '(#\Space #\Tab #\Newline) s)`
 - **Lua**: `dc_trim(s) · ^%s+ / %s+$ gsub`
 - **Perl**: `dc_trim(s)`
-- **SQL**: `btrim(s)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `btrim(s)`
+- **RPG (ILE free-form)**: `%trim(s)`
+- **Lean 4**: `s.trim`
+- **Julia**: `strip(s)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.replace` — Replace
 
@@ -435,10 +647,25 @@ Returns a copy of the text with every occurrence of Find replaced by Replace wit
 - **Go**: `strings.ReplaceAll(s, old, new)`
 - **Rust**: `s.replace(old, new)`
 - **Java**: `s.replace(from, to)`
+- **JavaScript**: `s.split(from).join(to) · replaces every match`
+- **TypeScript**: `s.split(from).join(to) · replaces every match`
+- **PHP**: `str_replace(from, to, s) · replaces every match`
+- **Ruby**: `s.gsub(from, to)`
+- **Dart**: `s.replaceAll(from, to)`
+- **PowerShell**: `s.Replace(from, to)`
+- **Bash**: `$(studio_replace s from to)`
+- **Swift**: `s.replacingOccurrences(of: from, with: to)`
+- **Pascal**: `StringReplace(s, from, to, [rfReplaceAll])`
+- **C**: `studio_replace(s, from, to)`
+- **Cilk**: `studio_replace(s, from, to)`
+- **Zig**: `studioReplace(s, from, to)`
+- **Lisp**: `(with-output-to-string …) · search/subseq loop`
 - **Lua**: `dc_replace(s, from, to) · plain-text find`
 - **Perl**: `dc_replace(s, from, to) · s/\Q…\E/…/g`
-- **SQL**: `replace(s, from, to)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `replace(s, from, to)`
+- **Lean 4**: `s.replace from to`
+- **Julia**: `replace(s, from => to)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.contains` — Contains
 
@@ -452,10 +679,21 @@ Returns true when Needle appears anywhere inside the text. Pairs naturally with 
 - **Go**: `strings.Contains(s, needle)`
 - **Rust**: `s.contains(needle)`
 - **Java**: `s.contains(needle)`
+- **JavaScript**: `s.includes(needle)`
+- **TypeScript**: `s.includes(needle)`
+- **PHP**: `str_contains(s, needle) · PHP 8`
+- **Ruby**: `s.include?(needle)`
+- **Dart**: `s.contains(needle)`
+- **PowerShell**: `s.Contains(needle)`
+- **Bash**: `studio_contains s needle`
+- **Swift**: `s.contains(needle)`
+- **Pascal**: `(Pos(needle, s) > 0)`
 - **Lua**: `string.find(s, needle, 1, true) ~= nil`
 - **Perl**: `index(s, needle) >= 0`
-- **SQL**: `position(needle in s) > 0`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `position(needle in s) > 0`
+- **RPG (ILE free-form)**: `%scan(needle : s) > 0`
+- **Julia**: `occursin(needle, s)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.startsWith` — Starts With
 
@@ -469,10 +707,20 @@ Returns true when the text begins with Prefix. Common for checking command names
 - **Go**: `strings.HasPrefix(s, prefix)`
 - **Rust**: `s.starts_with(prefix)`
 - **Java**: `s.startsWith(prefix)`
+- **JavaScript**: `s.startsWith(prefix)`
+- **TypeScript**: `s.startsWith(prefix)`
+- **PHP**: `str_starts_with(s, prefix) · PHP 8`
+- **Ruby**: `s.start_with?(prefix)`
+- **Dart**: `s.startsWith(prefix)`
+- **PowerShell**: `s.StartsWith(prefix)`
+- **Bash**: `studio_starts s prefix`
+- **Swift**: `s.hasPrefix(prefix)`
+- **Pascal**: `(Copy(s, 1, Length(prefix)) = prefix)`
 - **Lua**: `string.sub(s, 1, #prefix) == prefix`
 - **Perl**: `substr(s, 0, length(prefix)) eq prefix`
-- **SQL**: `left(s, length(prefix)) = prefix`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `left(s, length(prefix)) = prefix`
+- **Julia**: `startswith(s, prefix)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.endsWith` — Ends With
 
@@ -486,10 +734,20 @@ Returns true when the text ends with Suffix. The counterpart of Starts With.
 - **Go**: `strings.HasSuffix(s, suffix)`
 - **Rust**: `s.ends_with(suffix)`
 - **Java**: `s.endsWith(suffix)`
+- **JavaScript**: `s.endsWith(suffix)`
+- **TypeScript**: `s.endsWith(suffix)`
+- **PHP**: `str_ends_with(s, suffix) · PHP 8`
+- **Ruby**: `s.end_with?(suffix)`
+- **Dart**: `s.endsWith(suffix)`
+- **PowerShell**: `s.EndsWith(suffix)`
+- **Bash**: `studio_ends s suffix`
+- **Swift**: `s.hasSuffix(suffix)`
+- **Pascal**: `EndsStr(suffix, s)`
 - **Lua**: `string.sub(s, -#suffix) == suffix`
 - **Perl**: `substr(s, -length(suffix)) eq suffix`
-- **SQL**: `right(s, length(suffix)) = suffix`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `right(s, length(suffix)) = suffix`
+- **Julia**: `endswith(s, suffix)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.indexOf` — Find Substring
 
@@ -503,10 +761,20 @@ Returns the zero-based position of Needle inside the text, or -1 when it is not 
 - **Go**: `strings.Index(s, needle)`
 - **Rust**: `s.find(needle)`
 - **Java**: `(long) s.indexOf(needle)`
+- **JavaScript**: `s.indexOf(needle) · -1 when absent`
+- **TypeScript**: `s.indexOf(needle) · -1 when absent`
+- **PHP**: `strpos(s, needle) · -1 when absent`
+- **Ruby**: `s.index(needle) \|\| -1`
+- **Dart**: `s.indexOf(needle)`
+- **PowerShell**: `s.IndexOf(needle)`
+- **Bash**: `$(studio_index s needle)`
+- **Swift**: `studioIndex(s, needle)`
+- **Pascal**: `(Pos(needle, s) - 1)`
 - **Lua**: `string.find(s, needle, 1, true) - 1`
 - **Perl**: `index(s, needle) · -1 when absent`
-- **SQL**: `position(needle in s) - 1`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `position(needle in s) - 1`
+- **Julia**: `studio_index_of(s, needle)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.charAt` — Character At
 
@@ -520,10 +788,20 @@ Returns the single-character text at the given zero-based index. Keep the index 
 - **Go**: `string([]rune(s)[i])`
 - **Rust**: `s.chars().nth(i)`
 - **Java**: `String.valueOf(s.charAt((int) i))`
+- **JavaScript**: `s[i]`
+- **TypeScript**: `s[i]`
+- **PHP**: `substr(s, i, 1)`
+- **Ruby**: `s[i]`
+- **Dart**: `s[i]`
+- **PowerShell**: `s[i]`
+- **Bash**: `$(studio_char s i)`
+- **Swift**: `String(Array(s)[i])`
+- **Pascal**: `s[i + 1]`
 - **Lua**: `string.sub(s, i + 1, i + 1)`
 - **Perl**: `substr(s, i, 1)`
-- **SQL**: `substr(s, i + 1, 1)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `substr(s, i + 1, 1)`
+- **Julia**: `studio_char_at(s, i)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.substring` — Substring
 
@@ -537,10 +815,117 @@ Returns Length characters starting at Start (zero-based). Asking for more charac
 - **Go**: `s[start : start + len]`
 - **Rust**: `s.chars().skip(start).take(len)`
 - **Java**: `s.substring((int) start, (int) (start + len))`
+- **JavaScript**: `s.slice(start, start + len)`
+- **TypeScript**: `s.slice(start, start + len)`
+- **PHP**: `substr(s, start, len)`
+- **Ruby**: `s[start, len]`
+- **Dart**: `s.substring(start, start + len)`
+- **PowerShell**: `s.Substring(start, len)`
+- **Bash**: `$(studio_sub s start len)`
+- **Swift**: `String(Array(s)[start..<(start + len)])`
+- **Pascal**: `Copy(s, start + 1, len)`
 - **Lua**: `string.sub(s, start + 1, start + len)`
 - **Perl**: `substr(s, start, len)`
-- **SQL**: `substr(s, start + 1, len)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `substr(s, start + 1, len)`
+- **Julia**: `studio_substring(s, start, len)`
+- **Assembly (x86-64)**: `not available (no allocator)`
+
+### `fn.str.split` — Split Text
+
+Build · parameters: Text (string), Separator (string) · returns: Items (list)
+
+Cuts Text wherever Separator appears and returns the pieces as a list of text, the way a spreadsheet splits a CSV row. The separator is matched literally by this catalog's emitters and must not be empty; a text with no separator becomes a one-item list. Pair it with List Length to count fields, Get Item to pick one, or Join Text to write them back with a different separator.
+
+- **Python**: `s.split(sep)`
+- **C++**: `studio_split(s, sep)`
+- **C#**: `s.Split(new[] { sep }, StringSplitOptions.None)`
+- **Go**: `strings.Split(s, sep)`
+- **Rust**: `s.split(sep).collect::<Vec<String>>()`
+- **Java**: `Arrays.asList(s.split(sep))`
+- **JavaScript**: `s.split(sep)`
+- **TypeScript**: `s.split(sep)`
+- **PHP**: `explode(sep, s)`
+- **Ruby**: `s.split(sep)`
+- **Dart**: `s.split(sep)`
+- **PowerShell**: `s -split [regex]::Escape(sep)`
+- **Swift**: `s.components(separatedBy: sep)`
+- **Pascal**: `SplitString(s, sep)`
+- **Lua**: `dc_split(s, sep) · literal separator`
+- **Perl**: `dc_split(s, sep) · a list in list context`
+- **Julia**: `String.(split(s, sep))`
+
+### `fn.str.join` — Join Text
+
+Build · parameters: Items (list), Separator (string) · returns: Text (string)
+
+Puts a list of text back together, placing Separator between neighbours: `["a", "b"]` joined with `-` is `a-b`. This is the inverse of Split Text and the usual last step before printing a row, a path or a comma-separated report. The list must hold text, not numbers; convert with To Text first.
+
+- **Python**: `sep.join(items)`
+- **C++**: `studio_join(items, sep)`
+- **C#**: `string.Join(sep, items)`
+- **Go**: `strings.Join(items, sep)`
+- **Rust**: `items.join(sep)`
+- **Java**: `String.join(sep, items)`
+- **JavaScript**: `list.join(sep)`
+- **TypeScript**: `list.join(sep)`
+- **PHP**: `implode(sep, list)`
+- **Ruby**: `list.join(sep)`
+- **Dart**: `list.join(sep)`
+- **PowerShell**: `list -join sep`
+- **Swift**: `list.joined(separator: sep)`
+- **Pascal**: `StudioJoin(list, sep)`
+- **Lua**: `dc_join(list, sep) · table.concat`
+- **Perl**: `join(sep, list)`
+- **Julia**: `join(list, sep)`
+
+### `fn.str.repeat` — Repeat Text
+
+Build · parameters: Text (string), Times (number) · returns: Result (string)
+
+Returns Text written Times times in a row: `-` repeated twelve times is a divider. A count of zero or less produces an empty string, so a loop-free pattern is safe to build from a computed count.
+
+- **Python**: `s * n`
+- **C++**: `studio_repeat(s, n)`
+- **C#**: `StudioRepeat(s, n)`
+- **Go**: `strings.Repeat(s, int(n))`
+- **Rust**: `s.repeat(n as usize)`
+- **Java**: `studioRepeat(s, n)`
+- **JavaScript**: `s.repeat(n)`
+- **TypeScript**: `s.repeat(n)`
+- **PHP**: `str_repeat(s, n)`
+- **Ruby**: `s * n`
+- **Dart**: `s * n`
+- **PowerShell**: `s * n`
+- **Swift**: `String(repeating: s, count: n)`
+- **Pascal**: `DupeString(s, Trunc(n))`
+- **Lisp**: `(format nil "~v@{~a~:*~}" n s)`
+- **Lua**: `dc_repeat(s, n)`
+- **Perl**: `s x n`
+- **Julia**: `repeat(s, n)`
+
+### `fn.str.charCode` — Character Code
+
+Access · parameters: Text (string), Index (number) · returns: Code (number)
+
+Returns the code point of the character at Index as a whole number: `A` is 65 in every target here, because they all agree on ASCII. Use it to classify input, to shift letters in a cipher, or to compare characters as numbers. Out-of-range indices read as 0 instead of failing.
+
+- **Python**: `ord(s[i])`
+- **C++**: `studio_char_code(s, i)`
+- **C#**: `(long) s[(int) i]`
+- **Go**: `int64([]rune(s)[i])`
+- **Rust**: `s.chars().nth(i).map(...).unwrap_or(0)`
+- **Java**: `(long) s.charAt((int) i)`
+- **JavaScript**: `s.charCodeAt(i) · 0 when out of range`
+- **TypeScript**: `s.charCodeAt(i) · 0 when out of range`
+- **PHP**: `ord(substr(s, i, 1))`
+- **Ruby**: `s.bytes[i] \|\| 0`
+- **Dart**: `s.codeUnitAt(i)`
+- **PowerShell**: `[int][char](s[i])`
+- **Swift**: `Array(s)[i].asciiValue`
+- **Pascal**: `Ord(s[i + 1]) · strings are 1-based`
+- **Lua**: `string.byte(s, i + 1) · strings are 1-based`
+- **Perl**: `ord(substr(s, i, 1))`
+- **Julia**: `studio_char_code(s, i)`
 
 ## Values (standard library)
 
@@ -556,10 +941,20 @@ Formats a number, boolean or list as text so it can be concatenated, printed as 
 - **Go**: `fmt.Sprint(v)`
 - **Rust**: `format!("{}", v)`
 - **Java**: `String.valueOf(v)`
+- **JavaScript**: `String(v)`
+- **TypeScript**: `String(v)`
+- **PHP**: `(string) v`
+- **Ruby**: `v.to_s`
+- **Dart**: `v.toString()`
+- **PowerShell**: `[string] v`
+- **Bash**: `${v}`
+- **Swift**: `String(describing: v)`
+- **Pascal**: `StudioNum(v)`
 - **Lua**: `tostring(v)`
 - **Perl**: `'' . v`
-- **SQL**: `v::text`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `v::text`
+- **Julia**: `string(v)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.str.toNumber` — To Number
 
@@ -573,10 +968,23 @@ Reads a number from text. Invalid or empty input falls back to 0 in the targets 
 - **Go**: `strconv.Atoi(s)`
 - **Rust**: `s.trim().parse::<i64>()`
 - **Java**: `studioToInt(s)`
+- **JavaScript**: `Number.parseInt(s, 10)`
+- **TypeScript**: `Number.parseInt(s, 10)`
+- **PHP**: `intval(s)`
+- **Ruby**: `s.to_i`
+- **Dart**: `int.parse(s)`
+- **PowerShell**: `[int] s`
+- **Bash**: `$(( s ))`
+- **Swift**: `Int(s) ?? 0`
+- **Pascal**: `StrToFloat(s)`
+- **C**: `atoll(s)`
+- **Cilk**: `atoll(s)`
+- **Zig**: `std.fmt.parseInt(i64, s, 10)`
 - **Lua**: `tonumber(s) or 0`
 - **Perl**: `s + 0`
-- **SQL**: `CASE WHEN s ~ '^[[:space:]]*-?[0-9]+[[:space:]]*$' THEN btrim(s)::bigint ELSE 0 END`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `CASE WHEN s ~ '^[[:space:]]*-?[0-9]+[[:space:]]*$' THEN btrim(s)::bigint ELSE 0 END`
+- **Julia**: `parse(Int, s)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.value.property` — Property
 
@@ -590,9 +998,17 @@ Reads Name from the connected object: `object.name`. Python attributes, C#/Java 
 - **Go**: `object.Field`
 - **Rust**: `object.field`
 - **Java**: `object.field`
+- **JavaScript**: `object.field`
+- **TypeScript**: `object.field`
+- **PHP**: `object->field`
+- **Ruby**: `object["field"]`
+- **Dart**: `object["field"]`
+- **PowerShell**: `object["field"]`
+- **Swift**: `object["field"]`
 - **Lua**: `object.field`
 - **Perl**: `object->{field}`
-- **SQL**: `record.field`
+- **SQL (PostgreSQL)**: `record.field`
+- **Julia**: `object["field"]`
 
 ### `fn.method.call` — Method Call
 
@@ -606,9 +1022,39 @@ Calls `object.name(arguments…)`. Wire the receiver into Object and up to three
 - **Go**: `object.Method(args)`
 - **Rust**: `object.method(args)`
 - **Java**: `object.method(args)`
+- **JavaScript**: `object.method(args)`
+- **TypeScript**: `object.method(args)`
+- **PHP**: `object->method(args)`
+- **Ruby**: `object.method(args)`
+- **Dart**: `object.method(args)`
+- **PowerShell**: `object.Method(args)`
 - **Lua**: `object:method(args)`
 - **Perl**: `object->method(args)`
-- **SQL**: `object.method(args)`
+- **SQL (PostgreSQL)**: `object.method(args)`
+- **Julia**: `object.method(args)`
+
+### `fn.time.now` — Now
+
+Time · parameters: none · returns: Milliseconds (number)
+
+Returns the current time as a whole number of milliseconds since the Unix epoch, the value every target's clock can produce without a date library. Subtract two readings to measure how long a step took: elapsed = Now - started. The value is not repeatable, so a program that prints it cannot be compared line for line.
+
+- **Python**: `int(time.time() * 1000)`
+- **C++**: `system_clock::now().time_since_epoch() in ms`
+- **C#**: `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()`
+- **Go**: `time.Now().UnixMilli()`
+- **Rust**: `SystemTime::now().duration_since(UNIX_EPOCH)`
+- **Java**: `System.currentTimeMillis()`
+- **JavaScript**: `Date.now()`
+- **TypeScript**: `Date.now()`
+- **PHP**: `(int) (microtime(true) * 1000)`
+- **Ruby**: `(Time.now.to_f * 1000).to_i`
+- **Dart**: `DateTime.now().millisecondsSinceEpoch`
+- **PowerShell**: `[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()`
+- **Swift**: `Int64(Date().timeIntervalSince1970 * 1000)`
+- **Lua**: `os.time() * 1000 · whole seconds`
+- **Perl**: `int(time() * 1000)`
+- **Julia**: `time()`
 
 ## Data Structures (standard library)
 
@@ -624,10 +1070,18 @@ Produces a new list with Value added at the end. The source list is left unchang
 - **Go**: `append(list, value)`
 - **Rust**: `{ let mut t = list.clone(); t.push(value); t }`
 - **Java**: `studioAppend(list, value)`
+- **JavaScript**: `[...list, value] · a new array`
+- **TypeScript**: `[...list, value] · a new array`
+- **PHP**: `array_merge(list, [value]) · a new array`
+- **Ruby**: `list + [value]`
+- **Dart**: `[...list, value]`
+- **PowerShell**: `@(list + @(value))`
+- **Swift**: `list + [value]`
 - **Lua**: `dc_append(list, value)`
 - **Perl**: `(list, value)`
-- **SQL**: `list \|\| value`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `list \|\| value`
+- **Julia**: `push!(list, value)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.sort` — Sort
 
@@ -641,10 +1095,25 @@ Produces a new list with the items in ascending order, leaving the original unto
 - **Go**: `studioSort(list)`
 - **Rust**: `{ let mut t = list.clone(); t.sort(); t }`
 - **Java**: `studioSort(list)`
+- **JavaScript**: `[...list].sort((a, b) => a - b)`
+- **TypeScript**: `[...list].sort((a, b) => a - b)`
+- **PHP**: `dc_sort(list) · usort with <=>`
+- **Ruby**: `list.sort`
+- **Dart**: `([...list]..sort())`
+- **PowerShell**: `@(list \| Sort-Object)`
+- **Bash**: `studio_sort words`
+- **Swift**: `list.sorted()`
+- **Pascal**: `StudioSortNum(list)`
+- **C**: `studio_list_sort(list)`
+- **Cilk**: `studio_list_sort(list)`
+- **Zig**: `studioListSort(list)`
+- **Lisp**: `(sort (copy-list list) #'<)`
 - **Lua**: `dc_sort(list) · table.sort`
 - **Perl**: `sort { $a <=> $b } list`
-- **SQL**: `ARRAY(SELECT x FROM unnest(list) AS x ORDER BY x)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `ARRAY(SELECT x FROM unnest(list) AS x ORDER BY x)`
+- **Lean 4**: `studioSortInts list`
+- **Julia**: `sort(list)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.reverse` — Reverse
 
@@ -658,10 +1127,25 @@ Produces a new list with the items in reverse order, leaving the original untouc
 - **Go**: `studioReverse(list)`
 - **Rust**: `{ let mut t = list.clone(); t.reverse(); t }`
 - **Java**: `studioReverse(list)`
+- **JavaScript**: `[...list].reverse()`
+- **TypeScript**: `[...list].reverse()`
+- **PHP**: `dc_reverse(list)`
+- **Ruby**: `list.reverse`
+- **Dart**: `list.reversed.toList()`
+- **PowerShell**: `@(list \| Select-Object -Last ([int]::MaxValue))`
+- **Bash**: `studio_reverse words`
+- **Swift**: `list.reversed()`
+- **Pascal**: `StudioReverse(list)`
+- **C**: `studio_list_reverse(list)`
+- **Cilk**: `studio_list_reverse(list)`
+- **Zig**: `studioListReverse(list)`
+- **Lisp**: `(reverse list)`
 - **Lua**: `dc_reverse(list)`
 - **Perl**: `reverse list`
-- **SQL**: `ARRAY(SELECT x FROM unnest(list) WITH ORDINALITY AS t(x, n) ORDER BY n DESC)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `ARRAY(SELECT x FROM unnest(list) WITH ORDINALITY AS t(x, n) ORDER BY n DESC)`
+- **Lean 4**: `list.reverse`
+- **Julia**: `reverse(list)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.get` — Get Item
 
@@ -675,10 +1159,23 @@ Returns the item at the given zero-based position. Keep the index within the lis
 - **Go**: `list[i]`
 - **Rust**: `list[i as usize]`
 - **Java**: `list.get((int) i)`
+- **JavaScript**: `list[i]`
+- **TypeScript**: `list[i]`
+- **PHP**: `list[i]`
+- **Ruby**: `list[i]`
+- **Dart**: `list[i]`
+- **PowerShell**: `list[i]`
+- **Swift**: `list[i]`
+- **Pascal**: `list[Trunc(i)]`
+- **C**: `studio_list_get(list, i)`
+- **Cilk**: `studio_list_get(list, i)`
+- **Zig**: `studioListGet(list, i)`
+- **Lisp**: `(nth i list)`
 - **Lua**: `list[i + 1] · tables are 1-based`
 - **Perl**: `list[i]`
-- **SQL**: `list[i + 1]`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `list[i + 1]`
+- **Julia**: `list[i + 1]`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.contains` — List Contains
 
@@ -692,10 +1189,23 @@ Returns true when Value appears at least once in the list. Pairs with an If node
 - **Go**: `studioContains(list, value)`
 - **Rust**: `list.contains(&value)`
 - **Java**: `list.contains(value)`
+- **JavaScript**: `list.includes(value)`
+- **TypeScript**: `list.includes(value)`
+- **PHP**: `dc_index(list, value) >= 0`
+- **Ruby**: `list.include?(value)`
+- **Dart**: `list.contains(value)`
+- **PowerShell**: `list -contains value`
+- **Swift**: `list.contains(value)`
+- **Pascal**: `StudioHas(list, value)`
+- **C**: `studio_list_has(list, value)`
+- **Cilk**: `studio_list_has(list, value)`
+- **Zig**: `studioListHas(list, value)`
+- **Lisp**: `(if (member value list) t nil)`
 - **Lua**: `dc_index(list, value) >= 0`
 - **Perl**: `dc_index([list], value) >= 0`
-- **SQL**: `value = ANY(list)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `value = ANY(list)`
+- **Julia**: `value in list`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.sum` — Sum
 
@@ -709,10 +1219,25 @@ Returns the total of all items in the list. An empty list sums to 0.
 - **Go**: `studioSum(list)`
 - **Rust**: `list.iter().sum::<i64>()`
 - **Java**: `studioSum(list)`
+- **JavaScript**: `list.reduce((a, b) => a + b, 0)`
+- **TypeScript**: `list.reduce((a, b) => a + b, 0)`
+- **PHP**: `dc_sum(list)`
+- **Ruby**: `list.sum`
+- **Dart**: `list.fold(0, (a, b) => a + b)`
+- **PowerShell**: `(list \| Measure-Object -Sum).Sum`
+- **Bash**: `studio_sum words`
+- **Swift**: `list.reduce(0, +)`
+- **Pascal**: `StudioSum(list)`
+- **C**: `studio_list_sum(list)`
+- **Cilk**: `studio_list_sum(list)`
+- **Zig**: `studioListSum(list)`
+- **Lisp**: `(reduce #'+ list)`
 - **Lua**: `dc_sum(list)`
 - **Perl**: `dc_sum([list])`
-- **SQL**: `COALESCE((SELECT sum(x)::bigint FROM unnest(list) AS x), 0)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `COALESCE((SELECT sum(x)::bigint FROM unnest(list) AS x), 0)`
+- **Lean 4**: `list.sum`
+- **Julia**: `sum(list)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.indexOf` — List Find
 
@@ -726,10 +1251,18 @@ Returns the zero-based position of the first matching item, or -1 when the value
 - **Go**: `studioIndexOf(list, value)`
 - **Rust**: `list.iter().position(...)`
 - **Java**: `studioIndexOf(list, value)`
+- **JavaScript**: `list.indexOf(value)`
+- **TypeScript**: `list.indexOf(value)`
+- **PHP**: `dc_index(list, value) · -1 when absent`
+- **Ruby**: `list.index(value) \|\| -1`
+- **Dart**: `list.indexOf(value)`
+- **PowerShell**: `[array]::IndexOf(list, value)`
+- **Swift**: `(list.firstIndex(of: value) ?? -1)`
 - **Lua**: `dc_index(list, value) · -1 when absent`
 - **Perl**: `dc_index([list], value)`
-- **SQL**: `COALESCE((SELECT (t.n - 1)::bigint FROM unnest(list) WITH ORDINALITY AS t(x, n) WHERE t.x = value LIMIT 1), -1)`
-- **Assembly**: `not available (no allocator)`
+- **SQL (PostgreSQL)**: `COALESCE((SELECT (t.n - 1)::bigint FROM unnest(list) WITH ORDINALITY AS t(x, n) WHERE t.x = value LIMIT 1), -1)`
+- **Julia**: `studio_list_index_of(list, value)`
+- **Assembly (x86-64)**: `not available (no allocator)`
 
 ### `fn.list.slice` — Slice
 
@@ -743,9 +1276,17 @@ Copies the elements from Start (inclusive) to End (exclusive): Python's `items[s
 - **Go**: `items[start:end]`
 - **Rust**: `items[start..end].to_vec()`
 - **Java**: `items.subList(start, end)`
+- **JavaScript**: `list.slice(start, stop)`
+- **TypeScript**: `list.slice(start, stop)`
+- **PHP**: `dc_slice(list, start, stop)`
+- **Ruby**: `list[start...stop]`
+- **Dart**: `list.sublist(start, stop)`
+- **PowerShell**: `@(list[start..(stop - 1)])`
+- **Swift**: `Array(list[start..<stop])`
 - **Lua**: `dc_slice(list, start, stop)`
 - **Perl**: `list[start .. end - 1]`
-- **SQL**: `items[(start + 1):(end)]`
+- **SQL (PostgreSQL)**: `items[(start + 1):(end)]`
+- **Julia**: `list[start + 1:stop]`
 
 ### `fn.list.sliceFrom` — Sliced From
 
@@ -759,9 +1300,17 @@ Copies everything from Start onwards: Python's `items[start:]`, or C-like `items
 - **Go**: `items[start:]`
 - **Rust**: `items[start..].to_vec()`
 - **Java**: `items.subList(start, items.size())`
+- **JavaScript**: `list.slice(start)`
+- **TypeScript**: `list.slice(start)`
+- **PHP**: `dc_slice_from(list, start)`
+- **Ruby**: `list[start..]`
+- **Dart**: `list.sublist(start)`
+- **PowerShell**: `@(list[start..(list.Count - 1)])`
+- **Swift**: `Array(list[start...])`
 - **Lua**: `dc_slice_from(list, start)`
 - **Perl**: `@{ dc_slice_from([list], start) }`
-- **SQL**: `items[(start + 1):cardinality(items)]`
+- **SQL (PostgreSQL)**: `items[(start + 1):cardinality(items)]`
+- **Julia**: `list[start + 1:end]`
 
 ### `fn.list.sliceTo` — Sliced To
 
@@ -775,9 +1324,17 @@ Copies everything before End: Python's `items[:end]`, or C-like `items[..end]`.
 - **Go**: `items[:end]`
 - **Rust**: `items[..end].to_vec()`
 - **Java**: `items.subList(0, end)`
+- **JavaScript**: `list.slice(0, stop)`
+- **TypeScript**: `list.slice(0, stop)`
+- **PHP**: `dc_slice_to(list, stop)`
+- **Ruby**: `list[0...stop]`
+- **Dart**: `list.sublist(0, stop)`
+- **PowerShell**: `@(list[0..(stop - 1)])`
+- **Swift**: `Array(list[0..<stop])`
 - **Lua**: `dc_slice_to(list, stop)`
 - **Perl**: `@{ dc_slice_to([list], end) }`
-- **SQL**: `items[1:end]`
+- **SQL (PostgreSQL)**: `items[1:end]`
+- **Julia**: `list[1:stop]`
 
 ### `fn.list.concat` — Join Lists
 
@@ -791,9 +1348,62 @@ Returns a new list holding every item of the first list, then every item of the 
 - **Go**: `append(a, b...)`
 - **Rust**: `[a, b].concat()`
 - **Java**: `studioConcat(a, b)`
+- **JavaScript**: `a.concat(b)`
+- **TypeScript**: `a.concat(b)`
+- **PHP**: `array_merge(a, b)`
+- **Ruby**: `a + b`
+- **Dart**: `[...a, ...b]`
+- **PowerShell**: `@(a + b)`
+- **Swift**: `a + b`
 - **Lua**: `dc_concat(a, b)`
 - **Perl**: `(a, b)`
-- **SQL**: `a \|\| b`
+- **SQL (PostgreSQL)**: `a \|\| b`
+- **Julia**: `vcat(a, b)`
+
+### `fn.list.insert` — Insert Item
+
+Modify · parameters: List (list), Index (number), Value (number) · returns: List (list)
+
+Produces a new list with Value placed at Index, moving everything from that position one step right. Index 0 puts the item first and an index at the list's length appends it, which is the same rule Python's `list.insert` and JavaScript's `splice` follow. The source list is left unchanged.
+
+- **Python**: `list[:i] + [value] + list[i:]`
+- **Rust**: `{ let mut t = list.clone(); t.insert(i as usize, value); t }`
+- **JavaScript**: `[...list.slice(0, i), value, ...list.slice(i)]`
+- **TypeScript**: `[...list.slice(0, i), value, ...list.slice(i)]`
+- **Ruby**: `list.dup.insert(i, value)`
+- **PowerShell**: `emitter defined`
+- **Swift**: `emitter defined`
+- **Lisp**: `(append (subseq list 0 i) (list value) (subseq list i))`
+- **Julia**: `insert!(list, i + 1, value)`
+
+### `fn.list.remove` — Remove Item
+
+Modify · parameters: List (list), Index (number) · returns: List (list)
+
+Produces a new list with the item at Index taken out and everything after it moved one step left. An index outside the list changes nothing instead of failing, which keeps a loop that removes while it counts safe.
+
+- **Python**: `list[:i] + list[i + 1:]`
+- **Rust**: `{ let mut t = list.clone(); t.remove(i as usize); t }`
+- **JavaScript**: `[...list.slice(0, i), ...list.slice(i + 1)]`
+- **TypeScript**: `[...list.slice(0, i), ...list.slice(i + 1)]`
+- **Ruby**: `list.dup.tap { \|copy\| copy.delete_at(i) }`
+- **Lisp**: `(append (subseq list 0 i) (subseq list (1+ i)))`
+- **Julia**: `deleteat!(list, i + 1)`
+
+### `fn.list.sortDescending` — Sort Descending
+
+Order · parameters: List (list) · returns: List (list)
+
+The reverse of Sort: the largest item comes first. Sort plus Reverse gives the same list in two steps; this node says the intent once, which is what a leaderboard or a top-three report needs.
+
+- **Python**: `sorted(list, reverse=True)`
+- **Rust**: `{ let mut t = list.clone(); t.sort(); t.reverse(); t }`
+- **JavaScript**: `[...list].sort((a, b) => b - a)`
+- **TypeScript**: `[...list].sort((a, b) => b - a)`
+- **Ruby**: `list.sort.reverse`
+- **PowerShell**: `emitter defined`
+- **Swift**: `emitter defined`
+- **Julia**: `sort(list, rev = true)`
 
 ## Logic (standard library)
 
@@ -809,9 +1419,64 @@ The expression form of an If: returns If true when Condition holds and If false 
 - **Go**: `studioChoose(cond, a, b)`
 - **Rust**: `if cond { a } else { b }`
 - **Java**: `cond ? a : b`
+- **JavaScript**: `condition ? a : b`
+- **TypeScript**: `condition ? a : b`
+- **PHP**: `condition ? a : b`
+- **Ruby**: `condition ? a : b`
+- **Dart**: `condition ? a : b`
+- **PowerShell**: `condition ? a : b`
 - **Lua**: `dc_choose(condition, a, b)`
 - **Perl**: `condition ? a : b`
-- **SQL**: `CASE WHEN cond THEN a ELSE b END`
+- **SQL (PostgreSQL)**: `CASE WHEN cond THEN a ELSE b END`
+- **Julia**: `condition ? a : b`
+
+## I/O (standard library)
+
+### `fn.io.readline` — Read Line
+
+Read · parameters: none · returns: Line (string)
+
+Reads a line from standard input and returns it without the line ending, the value Python's `input()` produces. The program waits until the user presses Enter, so a graph that reads must have something to feed it: a terminal, a pipe, or a file redirected into the run. This is the node that makes an interactive exercise possible.
+
+- **Python**: `input()`
+- **C++**: `std::getline(std::cin, line)`
+- **C#**: `Console.ReadLine()`
+- **Go**: `bufio.NewReader(os.Stdin).ReadString('\n')`
+- **Rust**: `std::io::stdin().read_line(&mut line)`
+- **Java**: `new Scanner(System.in).nextLine()`
+- **JavaScript**: `readFileSync(0, "utf8").trim() · node:fs`
+- **TypeScript**: `readFileSync(0, "utf8").trim() · node:fs`
+- **PHP**: `trim(fgets(STDIN))`
+- **Ruby**: `(gets \|\| "").chomp`
+- **Dart**: `stdin.readLineSync() ?? "" · dart:io`
+- **PowerShell**: `Read-Host`
+- **Swift**: `readLine() ?? ""`
+- **Lua**: `io.read("l") · nil at end of input`
+- **Perl**: `dc_read_line() · chomped`
+- **Julia**: `readline()`
+
+### `fn.io.readNumber` — Read Number
+
+Read · parameters: none · returns: Number (number)
+
+Reads a line from standard input and parses it as a whole number, the value Python's `int(input())` produces. A line that is not a number stops a Python program with a ValueError and becomes 0 in the targets that parse leniently, so validate with To Number when the input is not under your control. Read Line plus To Number is the same thing written in two nodes.
+
+- **Python**: `int(input())`
+- **C++**: `std::stoll(std::getline(std::cin, line))`
+- **C#**: `long.Parse(Console.ReadLine())`
+- **Go**: `strconv.Atoi(readLine())`
+- **Rust**: `line.trim().parse::<i64>()`
+- **Java**: `Long.parseLong(new Scanner(System.in).nextLine())`
+- **JavaScript**: `Number.parseInt(readFileSync(0, "utf8"), 10) \|\| 0`
+- **TypeScript**: `Number.parseInt(readFileSync(0, "utf8"), 10) \|\| 0`
+- **PHP**: `intval(fgets(STDIN))`
+- **Ruby**: `gets.to_i`
+- **Dart**: `int.tryParse(stdin.readLineSync() ?? "") ?? 0`
+- **PowerShell**: `[long] (Read-Host)`
+- **Swift**: `Int(readLine() ?? "") ?? 0`
+- **Lua**: `tonumber(io.read("l")) or 0`
+- **Perl**: `dc_read_line() + 0`
+- **Julia**: `studio_read_number()`
 
 ---
 

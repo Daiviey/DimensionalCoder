@@ -3,12 +3,21 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { fxcArgs, fxcFromSdk } = require("./hlsl.cjs");
+const { review: reviewRpg, formatIssues: formatRpgIssues } = require("./rpg-rules.cjs");
 
 // The binary is named DimensionalCoder; keep the app (and its userData folder)
 // under the same name when running from source too.
 app.setName("DimensionalCoder");
 
 let mainWindow = null;
+
+// Once the user clears the run-confirmation dialog (optionally for the whole
+// session), generated programs run without prompting again until the app exits.
+// Automated checks cannot dismiss the Run confirmation dialog, so a launch with
+// this variable set starts already trusted — exactly what the dialog's checkbox
+// does. Never set it for a normal launch.
+let runTrustedThisSession = process.env.DIMENSIONAL_CODER_TRUST_RUN === "1";
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -44,6 +53,52 @@ function clip(text) {
   return `${text.slice(0, MAX_OUTPUT)}\n… output truncated …`;
 }
 
+/**
+ * Environment variables a child toolchain legitimately needs. Everything else
+ * in the parent environment (API keys, DATABASE_URL, cloud tokens, …) is kept
+ * out of spawned programs so generated code cannot read it.
+ */
+const SAFE_ENV_KEYS = [
+  "PATH", "Path", "PATHEXT",
+  "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USER", "LOGNAME",
+  "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "ALLUSERSPROFILE",
+  "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
+  "COMSPEC", "ComSpec", "SHELL",
+  "LOCALAPPDATA", "APPDATA", "PROGRAMDATA",
+  "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+  "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+  "GOPATH", "GOCACHE", "GOMODCACHE", "GOBIN",
+  "CARGO_HOME", "RUSTUP_HOME",
+  "JAVA_HOME", "JDK_HOME", "CLASSPATH",
+  "DOTNET_ROOT", "DOTNET_CLI_HOME", "DOTNET_CLI_TELEMETRY_OPTOUT", "DOTNET_NOLOGO",
+  "SDKROOT", "CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS",
+  "LUA_PATH", "LUA_CPATH", "PERL5LIB", "PYTHONPATH", "PYTHONHOME",
+  "NODE_PATH",
+];
+
+/** Keys whose names look secret-bearing; never forwarded through overrides. */
+const SECRET_KEY = /(URL|TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|API)/i;
+
+/**
+ * Build a minimal child environment from an allowlist, then apply explicit
+ * overrides (minus anything that looks like a secret). This replaces the old
+ * `{ ...process.env }` spread that leaked every credential to spawned programs.
+ */
+function safeEnv(overrides) {
+  const env = {};
+  for (const key of SAFE_ENV_KEYS) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  if (overrides) {
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === undefined) continue;
+      if (SECRET_KEY.test(key)) continue;
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
 function runProcess(command, args, options = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -68,7 +123,7 @@ function runProcess(command, args, options = {}) {
     try {
       child = spawn(command, args, {
         cwd: options.cwd,
-        env: { ...process.env, ...(options.env ?? {}) },
+        env: safeEnv(options.env),
         windowsHide: true,
         shell: false,
       });
@@ -125,15 +180,13 @@ async function firstAvailable(commands) {
   return null;
 }
 
-function looksLikeWindowsStoreAlias(command) {
-  return process.platform === "win32" && command === "python";
-}
-
 async function detectToolchains() {
-  const [python, py, cpp, dotnet, go, rustc, javac, java, lua, perl, psql, gcc] =
+  // `resolvePython` already knows about a per-user install under
+  // %LOCALAPPDATA%\Programs\Python, which a GUI process does not see on PATH.
+  // Order must match the Promise.all below: lean sits between lua and perl.
+  const [python, cpp, dotnet, go, rustc, javac, java, lua, lean, perl, psql, gcc] =
     await Promise.all([
-      commandExists("python"),
-      commandExists("py"),
+      resolvePython(),
       firstAvailable(["g++", "clang++"]),
       commandExists("dotnet"),
       commandExists("go"),
@@ -141,19 +194,21 @@ async function detectToolchains() {
       commandExists("javac"),
       commandExists("java"),
       resolveLua(),
+      resolveLean(),
       commandExists("perl"),
       commandExists("psql"),
       commandExists("gcc"),
     ]);
 
   return {
-    python: python && !looksLikeWindowsStoreAlias("python") ? "python" : py ? "py" : null,
+    python: python ? python.command : null,
     cpp: cpp,
     csharp: dotnet ? "dotnet" : null,
     go: go ? "go" : null,
     rust: rustc ? "rustc" : null,
     java: javac && java ? "java" : null,
     lua: lua,
+    lean: lean,
     perl: perl ? "perl" : null,
     sql: psql ? "psql" : null,
     asm: process.platform === "linux" && gcc ? "gcc" : null,
@@ -176,6 +231,74 @@ async function resolveLua() {
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
+}
+
+/**
+ * Find Lean 4. elan keeps the toolchain in %USERPROFILE%\.elan\bin and never
+ * touches PATH, so a GUI process cannot see `lean` even when `lean --version`
+ * works in a terminal.
+ */
+async function resolveLean() {
+  if (await commandExists("lean")) return "lean";
+  const home = process.env.USERPROFILE || process.env.HOME;
+  if (!home) return null;
+  const root = path.join(home, ".elan", "bin");
+  for (const name of process.platform === "win32" ? ["lean.exe", "lean"] : ["lean"]) {
+    const candidate = path.join(root, name);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Find a Julia interpreter. The Windows installer unpacks into
+ * %LOCALAPPDATA%\Programs\Julia-<version>\bin, which a GUI process started from
+ * Explorer does not see on PATH, and juliaup keeps a launcher in
+ * %USERPROFILE%\.juliaup\bin. Newest install first, like the Python resolver.
+ */
+async function resolveJulia() {
+  if (await commandExists("julia")) return "julia";
+  const programs = process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, "Programs")
+    : "";
+  const candidates = [];
+  if (programs) {
+    try {
+      const installs = fs
+        .readdirSync(programs, { withFileTypes: true })
+        // A junction is not an `isDirectory` entry, and some installers link
+        // one; the bin check below is what decides.
+        .filter((entry) => /^julia[-_ ]?\d/i.test(entry.name))
+        .map((entry) => entry.name)
+        .sort(compareJuliaVersions)
+        .reverse();
+      for (const install of installs) {
+        candidates.push(path.join(programs, install, "bin", "julia.exe"));
+      }
+    } catch {
+      /* no per-user Julia install */
+    }
+    candidates.push(path.join(programs, "Julia", "bin", "julia.exe"));
+  }
+  if (process.env.USERPROFILE) {
+    candidates.push(path.join(process.env.USERPROFILE, ".juliaup", "bin", "julia.exe"));
+  }
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** Ascending numeric order, so `Julia-1.10.2` sorts below `Julia-1.9.4` reversed. */
+function compareJuliaVersions(left, right) {
+  const parts = (name) => (name.match(/\d+/g) ?? []).map(Number);
+  const a = parts(left);
+  const b = parts(right);
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff) return diff;
+  }
+  return 0;
 }
 
 /** Find the Lua compiler alongside the interpreter; `luac -p` never runs code. */
@@ -243,7 +366,7 @@ function runProcessWithInput(command, args, input, options = {}) {
     let child;
 
     try {
-      child = spawn(command, args, { windowsHide: true, shell: false, env: process.env });
+      child = spawn(command, args, { windowsHide: true, shell: false, env: safeEnv() });
     } catch (error) {
       resolve({ code: -1, stdout: "", stderr: String(error), durationMs: 0 });
       return;
@@ -343,17 +466,51 @@ function projectFile(language, filename) {
   if (language === "csharp") return "Program.cs";
   if (language === "python") return "main.py";
   if (language === "cpp") return "main.cpp";
+  if (language === "c") return "main.c";
+  if (language === "cilk") return "main.cilk.c";
+  if (language === "zig") return "main.zig";
+  if (language === "lisp") return "main.lisp";
   if (language === "go") return "main.go";
   if (language === "rust") return "main.rs";
   if (language === "lua") return "main.lua";
   if (language === "perl") return "main.pl";
   if (language === "sql") return "main.sql";
+  if (language === "hlsl") return "main.hlsl";
+  if (language === "rpg") return "main.rpgle";
+  if (language === "lean") return "main.lean";
+  if (language === "julia") return "main.jl";
+  if (language === "javascript") return "main.mjs";
+  if (language === "typescript") return "main.ts";
+  if (language === "php") return "index.php";
+  if (language === "ruby") return "main.rb";
+  if (language === "swift") return "main.swift";
+  if (language === "pascal") return "main.pas";
+  if (language === "dart") return "main.dart";
+  if (language === "powershell") return "main.ps1";
+  if (language === "bash") return "main.sh";
+  if (language === "css") return "styles.css";
   if (language === "asm") return "main.s";
   return path.basename(filename || "main.txt");
 }
 
 function quoteCommand(command, args) {
   return [command, ...args].map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(" ");
+}
+
+/**
+ * Split a connection URL into a password-less conninfo string and the password,
+ * so the secret can travel in the child environment (PGPASSWORD) instead of the
+ * process command line, where other local processes could read it.
+ */
+function splitDatabaseUrl(raw) {
+  try {
+    const url = new URL(raw);
+    const password = url.password || "";
+    url.password = "";
+    return { conninfo: url.toString(), password };
+  } catch {
+    return { conninfo: raw, password: "" };
+  }
 }
 
 async function dotnetTargetFramework() {
@@ -391,12 +548,152 @@ async function execute(language, dir, filename) {
       return {
         ok: false,
         command: "python",
-        hint: "Install Python 3 and make sure `python` or `py` is on PATH.",
+        hint:
+          "Install Python 3 from python.org (a per-user install under %LOCALAPPDATA%\\Programs\\Python is found automatically). The Microsoft Store's `python` alias is a launcher, not an interpreter, so it does not count.",
       };
     }
     const args = tool.python === "py" ? ["-3", full] : [full];
     const result = await runProcess(tool.python, args, { cwd: dir, timeout: RUN_TIMEOUT });
     return { ...result, command: quoteCommand(tool.python, args) };
+  }
+
+  if (language === "javascript") {
+    if (!(await commandExists("node"))) {
+      return { ok: false, command: "node", hint: "Install Node.js and make sure `node` is on PATH." };
+    }
+    const args = [full];
+    const result = await runProcess("node", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand("node", args) };
+  }
+
+  if (language === "php") {
+    if (!(await commandExists("php"))) {
+      return { ok: false, command: "php", hint: "Install PHP 8 and make sure `php` is on PATH." };
+    }
+    const args = [full];
+    const result = await runProcess("php", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand("php", args) };
+  }
+
+  if (language === "ruby") {
+    if (!(await commandExists("ruby"))) {
+      return { ok: false, command: "ruby", hint: "Install Ruby 3 and make sure `ruby` is on PATH." };
+    }
+    const args = [full];
+    const result = await runProcess("ruby", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand("ruby", args) };
+  }
+
+  if (language === "julia") {
+    const julia = await resolveJulia();
+    if (!julia) {
+      return {
+        ok: false,
+        command: "julia",
+        hint: "Install Julia 1.x from julialang.org (or `winget install Julialang.Julia`); a per-user install under %LOCALAPPDATA%\\Programs is found automatically.",
+      };
+    }
+    const args = ["--startup-file=no", "--color=no", full];
+    const result = await runProcess(julia, args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: quoteCommand(julia, args) };
+  }
+
+  if (language === "swift") {
+    if (!(await commandExists("swift"))) {
+      return { ok: false, command: "swift", hint: "Install the Swift toolchain and make sure `swift` is on PATH." };
+    }
+    const args = [full];
+    const result = await runProcess("swift", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: quoteCommand("swift", args) };
+  }
+
+  if (language === "pascal") {
+    if (!(await commandExists("fpc"))) {
+      return { ok: false, command: "fpc", hint: "Install Free Pascal (fpc) and make sure `fpc` is on PATH." };
+    }
+    const exe = path.join(dir, process.platform === "win32" ? "program.exe" : "program");
+    const args = ["-O1", `-o${exe}`, full];
+    const compile = await runProcess("fpc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    if (compile.code !== 0) {
+      return {
+        ...compile,
+        ok: false,
+        command: quoteCommand("fpc", args),
+        stderr: compile.stderr || compile.stdout,
+      };
+    }
+    const result = await runProcess(exe, [], { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: exe };
+  }
+
+  if (language === "dart") {
+    if (!(await commandExists("dart"))) {
+      return { ok: false, command: "dart", hint: "Install the Dart SDK and make sure `dart` is on PATH." };
+    }
+    const args = ["run", full];
+    const result = await runProcess("dart", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand("dart", args) };
+  }
+
+  if (language === "powershell") {
+    const shell = (await commandExists("pwsh")) ? "pwsh" : null;
+    if (!shell) {
+      return { ok: false, command: "pwsh", hint: "Install PowerShell 7 and make sure `pwsh` is on PATH." };
+    }
+    const args = ["-NoProfile", "-File", full];
+    const result = await runProcess(shell, args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand(shell, args) };
+  }
+
+  if (language === "bash") {
+    if (!(await commandExists("bash"))) {
+      return { ok: false, command: "bash", hint: "Install Bash and make sure `bash` is on PATH." };
+    }
+    const args = [full];
+    const result = await runProcess("bash", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, command: quoteCommand("bash", args) };
+  }
+
+  if (language === "lisp") {
+    if (!(await commandExists("sbcl"))) {
+      return { ok: false, command: "sbcl", hint: "Install Steel Bank Common Lisp and make sure `sbcl` is on PATH." };
+    }
+    const args = ["--script", full];
+    const result = await runProcess("sbcl", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: quoteCommand("sbcl", args) };
+  }
+
+  if (language === "zig") {
+    if (!(await commandExists("zig"))) {
+      return { ok: false, command: "zig", hint: "Install Zig 0.11+ and make sure `zig` is on PATH." };
+    }
+    const args = ["run", full];
+    const result = await runProcess("zig", args, { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: quoteCommand("zig", args) };
+  }
+
+  if (language === "c" || language === "cilk") {
+    const compiler = await firstAvailable(["cc", "gcc", "clang"]);
+    if (!compiler) {
+      return {
+        ok: false,
+        command: "cc",
+        hint: "Install a C compiler such as GCC (MinGW-w64) or Clang.",
+      };
+    }
+    const exe = path.join(dir, process.platform === "win32" ? "program.exe" : "program");
+    const compileArgs = ["-std=c11", ...(language === "cilk" ? ["-fcilkplus"] : []), full, "-o", exe];
+    const compile = await runProcess(compiler, compileArgs, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    if (compile.code !== 0) {
+      return {
+        ...compile,
+        ok: false,
+        command: quoteCommand(compiler, compileArgs),
+        stderr: compile.stderr || compile.stdout,
+      };
+    }
+    const result = await runProcess(exe, [], { cwd: dir, timeout: RUN_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: exe };
   }
 
   if (language === "cpp") {
@@ -523,10 +820,16 @@ async function execute(language, dir, filename) {
       };
     }
     const args = [url, "-v", "ON_ERROR_STOP=1", "-f", full];
+    // Keep the password out of the command line (visible to other processes):
+    // pass a password-less conninfo in argv and the secret via PGPASSWORD.
+    const { conninfo, password } = splitDatabaseUrl(url);
+    const sqlEnv = safeEnv();
+    if (password) sqlEnv.PGPASSWORD = password;
+    args[0] = conninfo;
     const result = await runProcess("psql", args, {
       cwd: dir,
       timeout: RUN_TIMEOUT,
-      env,
+      env: sqlEnv,
     });
     return { ...result, ok: result.code === 0, command: quoteCommand("psql", args) };
   }
@@ -554,6 +857,38 @@ async function execute(language, dir, filename) {
     }
     const result = await runProcess(exe, [], { cwd: dir, timeout: RUN_TIMEOUT });
     return { ...result, ok: result.code === 0, command: exe };
+  }
+
+  if (language === "rpg") {
+    return {
+      ok: false,
+      command: "rpgle",
+      hint: "ILE RPG runs on IBM i with its own compiler, which is not on this machine, so main.rpgle was written but not run. Check syntax says the same thing: the file needs an IBM i or a cross-compiler.",
+    };
+  }
+
+  if (language === "lean") {
+    const lean = await resolveLean();
+    if (!lean) {
+      return {
+        ok: false,
+        command: "lean",
+        hint: "Install Lean 4 with elan (`elan install leanprover/lean4:stable`). Run looks in %USERPROFILE%\\.elan\\bin, so no PATH change is needed.",
+      };
+    }
+    // `lean --run` typechecks the module and then runs `main`, which is both
+    // halves of what Run should do for this target.
+    const args = ["--run", full];
+    const result = await runProcess(lean, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return { ...result, ok: result.code === 0, command: quoteCommand(lean, args) };
+  }
+
+  if (language === "hlsl") {
+    return {
+      ok: false,
+      command: "dxc",
+      hint: "A shader is compiled and drawn by a host, not run as a program. Check syntax already compiles main.hlsl as ps_5_0 with fxc from the Windows SDK, so use that to validate the file; there is no renderer here to draw the result.",
+    };
   }
 
   return { ok: false, command: language, hint: `No runner is configured for "${language}".` };
@@ -602,7 +937,11 @@ async function checkSyntax(language, dir, filename) {
     const python = tool.python
       ? { command: tool.python, prefix: tool.python === "py" ? ["-3"] : [] }
       : await resolvePython();
-    if (!python) return syntaxUnavailable("Install Python 3 and make sure `python` or `py` is on PATH.");
+    if (!python) {
+      return syntaxUnavailable(
+        "Install Python 3 from python.org (a per-user install under %LOCALAPPDATA%\\Programs\\Python is found automatically). The Microsoft Store's `python` alias launches the Store instead of compiling, so it does not count.",
+      );
+    }
     const args = [...python.prefix, "-m", "py_compile", full];
     const result = await runProcess(python.command, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
     return syntaxFinished(result, quoteCommand(python.command, args));
@@ -630,6 +969,29 @@ async function checkSyntax(language, dir, filename) {
     const args = ["build", "-o", out, full];
     const result = await runProcess("go", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
     return syntaxFinished(result, quoteCommand("go", args));
+  }
+
+  if (language === "lisp") {
+    if (!(await commandExists("sbcl"))) return syntaxUnavailable("Install Steel Bank Common Lisp and make sure `sbcl` is on PATH.");
+    const form = `(handler-case (with-open-file (s ${JSON.stringify(full)}) (loop for form = (read s nil :eof) until (eq form :eof))) (error (e) (format t "~a" e) (sb-ext:exit :code 1)))`;
+    const args = ["--non-interactive", "--eval", form];
+    const result = await runProcess("sbcl", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, "sbcl read");
+  }
+
+  if (language === "zig") {
+    if (!(await commandExists("zig"))) return syntaxUnavailable("Install Zig 0.11+ and make sure `zig` is on PATH.");
+    const args = ["ast-check", full];
+    const result = await runProcess("zig", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("zig", args));
+  }
+
+  if (language === "c" || language === "cilk") {
+    const compiler = await firstAvailable(["cc", "gcc", "clang"]);
+    if (!compiler) return syntaxUnavailable("Install a C compiler such as GCC (MinGW-w64) or Clang.");
+    const args = ["-std=c11", "-fsyntax-only", ...(language === "cilk" ? ["-fcilkplus"] : []), full];
+    const result = await runProcess(compiler, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(compiler, args));
   }
 
   if (language === "rust") {
@@ -673,6 +1035,86 @@ async function checkSyntax(language, dir, filename) {
     return syntaxFinished(result, quoteCommand("perl", args));
   }
 
+  if (language === "javascript") {
+    if (!(await commandExists("node"))) return syntaxUnavailable("Install Node.js and make sure `node` is on PATH.");
+    // `--check` parses without running the module; the .mjs extension makes it a module.
+    const args = ["--check", full];
+    const result = await runProcess("node", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("node", args));
+  }
+
+  if (language === "php") {
+    if (!(await commandExists("php"))) return syntaxUnavailable("Install PHP 8 and make sure `php` is on PATH.");
+    const args = ["-l", full];
+    const result = await runProcess("php", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("php", args));
+  }
+
+  if (language === "ruby") {
+    if (!(await commandExists("ruby"))) return syntaxUnavailable("Install Ruby 3 and make sure `ruby` is on PATH.");
+    const args = ["-c", full];
+    const result = await runProcess("ruby", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("ruby", args));
+  }
+
+  if (language === "bash") {
+    if (!(await commandExists("bash"))) return syntaxUnavailable("Install Bash and make sure `bash` is on PATH.");
+    const args = ["-n", full];
+    const result = await runProcess("bash", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("bash", args));
+  }
+
+  if (language === "powershell") {
+    const shell = (await commandExists("pwsh")) ? "pwsh" : null;
+    if (!shell) return syntaxUnavailable("Install PowerShell 7 and make sure `pwsh` is on PATH.");
+    const script = `$errors = $null; [System.Management.Automation.Language.Parser]::ParseFile(${JSON.stringify(
+      full,
+    )}, [ref]$null, [ref]$errors) | Out-Null; if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }`;
+    const args = ["-NoProfile", "-Command", script];
+    const result = await runProcess(shell, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, "pwsh parser");
+  }
+
+  if (language === "swift") {
+    if (!(await commandExists("swiftc"))) {
+      return syntaxUnavailable("Install the Swift toolchain and make sure `swiftc` is on PATH.");
+    }
+    const args = ["-typecheck", full];
+    const result = await runProcess("swiftc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("swiftc", args));
+  }
+
+  if (language === "pascal") {
+    if (!(await commandExists("fpc"))) {
+      return syntaxUnavailable("Install Free Pascal (fpc) and make sure `fpc` is on PATH.");
+    }
+    const out = path.join(dir, process.platform === "win32" ? "syntax-check.exe" : "syntax-check");
+    const args = ["-vew", "-O-", `-o${out}`, `-FE${dir}`, full];
+    const result = await runProcess("fpc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("fpc", args));
+  }
+
+  if (language === "dart") {
+    if (!(await commandExists("dart"))) return syntaxUnavailable("Install the Dart SDK and make sure `dart` is on PATH.");
+    // `dart analyze` needs a package config for imported packages; a lone file
+    // still parses, so unresolved imports are reported by the analyser below.
+    const args = ["analyze", "--no-fatal-warnings", full];
+    const result = await runProcess("dart", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand("dart", args));
+  }
+
+  if (language === "typescript") {
+    return syntaxUnavailable(
+      "TypeScript is checked by tsc, which needs the project's compiler options. Run `npx tsc --noEmit` in the folder with main.ts, or use the editor's TypeScript service.",
+    );
+  }
+
+  if (language === "css") {
+    return syntaxUnavailable(
+      "No CSS checker is configured; a stylesheet is applied by the browser. Paste it into DevTools or run a linter such as stylelint in your project.",
+    );
+  }
+
   if (language === "sql") {
     return syntaxUnavailable(
       "PostgreSQL validates SQL against a live server. Set DATABASE_URL and use Run, or run main.sql in psql; the Problems panel does not execute SQL just to parse it.",
@@ -688,6 +1130,85 @@ async function checkSyntax(language, dir, filename) {
     const args = ["-nostdlib", "-c", full, "-o", out];
     const result = await runProcess("gcc", args, { cwd: dir, timeout: COMPILE_TIMEOUT });
     return syntaxFinished(result, quoteCommand("gcc", args));
+  }
+
+  if (language === "hlsl") {
+    // A real ps_5_0 compile. fxc is the only compiler here that does SM 5.0:
+    // dxc accepts the profile but promotes it to 6.0, so it is not used.
+    const fxc = (await commandExists("fxc")) ? "fxc" : await fxcFromSdk();
+    if (!fxc) {
+      return syntaxUnavailable(
+        process.platform === "win32"
+          ? "fxc was not found, so the shader was not compiled. It ships with the Windows SDK (Windows Kits\\10\\bin\\<version>\\x64\\fxc.exe); install the SDK and try again."
+          : "fxc ships with the Windows SDK, which is Windows-only, so main.hlsl was not compiled here. Use dxc or a shader toolchain for this platform.",
+      );
+    }
+    const output = path.join(dir, "main.ps_5_0.cso");
+    const args = fxcArgs(full, output);
+    const result = await runProcess(fxc, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(fxc, args));
+  }
+
+  if (language === "rpg") {
+    // No RPG compiler exists off IBM i, so the file it just wrote gets a rules
+    // review instead: free-form structure, declaration order and scope, block
+    // matching, prototype/interface agreement, FOR headers and declared names.
+    // It is reported as a review, never as a compile.
+    const started = Date.now();
+    const source = await fs.promises.readFile(full, "utf8");
+    const review = reviewRpg(source);
+    return {
+      checked: true,
+      mode: "review",
+      ok: review.ok,
+      command: `rules review · ${review.rulesChecked} rules`,
+      stdout: formatRpgIssues(review.issues),
+      stderr: "",
+      durationMs: Date.now() - started,
+      hint: review.ok
+        ? `Reviewed against ${review.rulesChecked} documented ILE RPG rules (free-form syntax, declarations, blocks, prototypes, FOR headers). No IBM i compiler is on this machine, so this is a review and not a compile: CRTBNDRPG remains the final authority.`
+        : "These are rules the compiler would object to as well. Fix them and review again; CRTBNDRPG remains the final authority.",
+      issues: review.issues,
+    };
+  }
+
+  if (language === "lean") {
+    // `lean main.lean` typechecks the module without running it, which is exactly
+    // what a syntax check should do.
+    const lean = await resolveLean();
+    if (!lean) {
+      return syntaxUnavailable(
+        "Install Lean 4 with elan (`elan install leanprover/lean4:stable`). Check syntax looks in %USERPROFILE%\\.elan\\bin, so no PATH change is needed.",
+      );
+    }
+    const args = [full];
+    const result = await runProcess(lean, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(lean, args));
+  }
+
+  if (language === "julia") {
+    // Julia parses the file without evaluating a single line: Meta.parseall
+    // builds the syntax tree, so a check has no side effects.
+    const julia = await resolveJulia();
+    if (!julia) {
+      return syntaxUnavailable(
+        "Install Julia 1.x from julialang.org (or `winget install Julialang.Julia`); a per-user install under %LOCALAPPDATA%\\Programs is found automatically.",
+      );
+    }
+    const parse = [
+      "path = ARGS[1]",
+      "source = read(path, String)",
+      "try",
+      "    Meta.parseall(source; filename = path)",
+      "catch error",
+      "    showerror(stderr, error)",
+      "    println(stderr)",
+      "    exit(1)",
+      "end",
+    ].join("\n");
+    const args = ["--startup-file=no", "--color=no", "-e", parse, full];
+    const result = await runProcess(julia, args, { cwd: dir, timeout: COMPILE_TIMEOUT });
+    return syntaxFinished(result, quoteCommand(julia, args));
   }
 
   return syntaxUnavailable(`No syntax checker is configured for "${language}".`);
@@ -721,6 +1242,31 @@ ipcMain.handle("studio:run", async (_event, request = {}) => {
   const code = String(request.code ?? "");
   if (!code.trim()) {
     return { ok: false, command: language, hint: "Generate some code first." };
+  }
+
+  // Generated code runs with the user's full account. Gate the first run of a
+  // session behind an explicit confirmation so a malicious graph or imported
+  // file cannot execute without the user seeing a warning. The user can opt to
+  // trust the session; the warning calls out opened/imported files by name.
+  if (!runTrustedThisSession) {
+    const { response, checkboxChecked } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      buttons: ["Run", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "Run generated code",
+      message: "Run this program on your computer?",
+      detail:
+        `DimensionalCoder will compile and run the ${language} program with your full user account. ` +
+        "Only run code you trust. Code opened or imported from a file is untrusted and may do anything " +
+        "your account can do.",
+      checkboxLabel: "Trust code execution for this session",
+      checkboxChecked: false,
+    });
+    if (response !== 0) {
+      return { ok: false, command: language, hint: "Run cancelled." };
+    }
+    runTrustedThisSession = checkboxChecked;
   }
 
   const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dimensional-coder-"));
