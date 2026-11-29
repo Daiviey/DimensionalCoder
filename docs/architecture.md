@@ -5,9 +5,11 @@ matters is plain TypeScript with no framework coupling, so the same modules run 
 Node test harnesses and in the docs generator.
 
 ```
-main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, PreviewPanel, CodePanel, ProblemsPanel, DocsPanel)
+main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, PreviewPanel, SourcePanel, HistoryPanel,
+                     │              CommandPalette, CodePanel, ProblemsPanel, DocsPanel)
                      ├─ nodes/      (BlueprintNode, GroupNode)
-                     ├─ model/      (types, registry, builtins, languageSyntax, store, io, validate, search)
+                     ├─ model/      (types, registry, builtins, languageSyntax, store, history, workspace,
+                     │               io, validate, search)
                      ├─ import/     (parse, pythonAst, toGraph, lower, ops)
                      └─ codegen/    (base + python/clike/sql/asm, index)
 ```
@@ -21,8 +23,10 @@ main.tsx → App.tsx ──┬─ components/ (Palette, Toolbar, SearchBar, Prev
 | `types.ts` | `LanguageId`, `PortType`, `NodeKind`, `NodeDefinition`, `GraphNodeData`, handle-name helper `H`, per-language labels/filenames/notes. |
 | `registry.ts` | The catalog: every node definition (id, kind, domain, group, summary, description, pins, defaults, editable fields, supported languages). The palette, validator, docs and converters all read from here. |
 | `builtins.ts` | Standard-library operations (`str.upper`, `list.sort`, `math.pow`, …) with one emitter per target. `registry.ts` turns each spec into a `fn.<id>` node, so palette, codegen and API docs share one source of truth. |
-| `libraries.ts` | The Import node's library catalog: standard libraries and common specialized packages, each with the import line for every target that has one, the install command for third-party packages, and the qualified-call/receiver hints that identify a library used without an Import node. The picker lists the whole catalog; `validate.ts` turns any of those uses into a dependency reminder. |
-| `store.ts` | Zustand store: nodes, edges, language, the canvas search text, undo/redo history (100 snapshots), connection rules, node conversion, the preset loader, and `persist` (localStorage key `dimensional-coder`). |
+| `libraries.ts` | The Import node's library catalog: standard libraries and specialized packages, each with the import line for every target that has one, the install command for third-party packages, and the qualified-call/receiver hints that identify a library used without an Import node. Entries are grouped by domain — standard library, collections, data and science, files and OS, web and network, serialization, testing, CLI, database, runtime, audio, input and MIDI, wireless, hardware, systems, mathematics and physics — and the group only describes where to look, since every entry is listed for every target. The picker lists the whole catalog; `validate.ts` turns any of those uses into a dependency reminder, and `scripts/check-libraries.ts` prints the catalog totals. |
+| `store.ts` | Zustand store: nodes, edges, language, the canvas search text, undo/redo history (100 snapshots), the node clipboard, find-and-replace over node fields, connection rules, node conversion, the preset loader, and `persist` (localStorage key `dimensional-coder`). |
+| `history.ts` | Autosaved graph versions in `localStorage` (`dimensional-coder-history-v1`): a bounded newest-first list, a fingerprint so an unchanged autosave is not stored twice, and restore/delete helpers behind the History panel. |
+| `workspace.ts` | Named graphs kept on this computer (`dimensional-coder-workspace-v1`): save-or-replace by name, list and delete. Whole snapshots, not references, so reopening one cannot be affected by later edits. |
 | `io.ts` | Save format (`dimensional-coder-graph`, version 1), tolerant loader, download helper. Also accepts the legacy `visual-code-studio-graph` format. |
 | `validate.ts` | Structural diagnostics: one Start node, reachability from Start, duplicate declarations, language support, missing inputs, data loops, function parameter checks, and library dependency reminders from Import nodes, qualified calls or method receivers. |
 | `search.ts` | Case-insensitive search over a node's name, the values it holds and its type; the palette-style filter behind the canvas search bar. |
@@ -50,7 +54,11 @@ touches the graph or its undo history. The node tooltip is also rendered there: 
 then the code shape from `nodeCode.ts` under a language label. The toolbar's **Sample** button opens
 the preset menu that `store.loadPreset` fills the canvas from. `PreviewPanel` is a third grid column of
 `.app`: it regenerates the graph in the selected target on every edit and target change, and is toggled
-from the toolbar.
+from the toolbar. `SourcePanel` uses the same column the other way round — it keeps a draft per target
+and calls `graphFromSource` on **Refresh graph**, so typed code rebuilds the canvas. `HistoryPanel`
+reads `history.ts` / `workspace.ts`, and `CommandPalette` lists every action App can perform, including
+the presets and targets. The clipboard and find-and-replace live in the store so the keyboard, the
+palette and the search bar all take the same path.
 
 ### 3. Code generation (`src/codegen`)
 
@@ -138,7 +146,11 @@ source ─┤                                   ├─→ Stmt/Expr ─→ nodes
 nodes + edges ─┬─ validateGraph → diagnostics (Problems panel)
                ├─ generateCode(target) → code + warnings (Code panel, Run)
                ├─ Check syntax → compiler/parser output (Problems panel, no run)
+               ├─ recordHistory → local versions (History panel, autosave)
+               ├─ saveGraphAs → named graphs (History panel, Saved graphs)
                └─ serializeGraph → .json (Save, then Open)
+
+code typed in SourcePanel ─→ graphFromSource → nodes + edges
 ```
 
 ## Design rules

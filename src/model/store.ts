@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import {
   addEdge,
   applyEdgeChanges,
@@ -139,6 +139,11 @@ interface Snapshot {
   language: LanguageId;
 }
 
+export interface GraphClipboard {
+  nodes: BlueprintNode[];
+  edges: BlueprintEdge[];
+}
+
 interface StudioState {
   nodes: BlueprintNode[];
   edges: BlueprintEdge[];
@@ -147,6 +152,8 @@ interface StudioState {
   search: string;
   past: Snapshot[];
   future: Snapshot[];
+  /** Nodes and links copied from the canvas, kept out of the saved graph. */
+  clipboard: GraphClipboard | null;
   onNodesChange: (changes: NodeChange<BlueprintNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<BlueprintEdge>[]) => void;
   onConnect: (connection: Connection) => string | null;
@@ -156,6 +163,15 @@ interface StudioState {
   convertNode: (id: string, definitionId: string) => void;
   removeNode: (id: string) => void;
   deleteSelected: () => void;
+  /** Copy the selection, with the links between the copied nodes. */
+  copySelection: () => number;
+  cutSelection: () => number;
+  /** Paste the clipboard 40px away from where it was copied. */
+  pasteClipboard: () => number;
+  duplicateSelection: () => number;
+  selectAll: () => void;
+  /** Replace text in every editable field; returns how many matches changed. */
+  replaceInNodeText: (query: string, replacement: string, caseSensitive?: boolean) => number;
   setLanguage: (language: LanguageId) => void;
   setSearch: (search: string) => void;
   clear: () => void;
@@ -195,6 +211,58 @@ const historyPatch = (state: StudioState): Pick<StudioState, "past" | "future"> 
   future: [],
 });
 
+/**
+ * Saving the graph writes the whole thing to localStorage, which is synchronous
+ * and blocks the main thread. Persisting on every store update made a node drag
+ * hit the disk on each mouse move, so writes are coalesced: one per settled
+ * change, flushed early if the window is hidden or closed.
+ */
+const SAVE_DELAY_MS = 300;
+let pendingWrite: { name: string; value: StorageValue<StudioState> } | null = null;
+let writeTimer: number | undefined;
+
+const flushGraph = () => {
+  window.clearTimeout(writeTimer);
+  writeTimer = undefined;
+  if (!pendingWrite) return;
+  const { name, value } = pendingWrite;
+  pendingWrite = null;
+  try {
+    localStorage.setItem(name, JSON.stringify(value));
+  } catch {
+    // A full store must not interrupt editing; Save still writes a file.
+  }
+};
+
+const graphStorage: PersistStorage<StudioState> = {
+  getItem: (name) => {
+    try {
+      const raw = localStorage.getItem(name);
+      return raw ? (JSON.parse(raw) as StorageValue<StudioState>) : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    pendingWrite = { name, value };
+    window.clearTimeout(writeTimer);
+    writeTimer = window.setTimeout(flushGraph, SAVE_DELAY_MS);
+  },
+  removeItem: (name) => {
+    pendingWrite = null;
+    window.clearTimeout(writeTimer);
+    localStorage.removeItem(name);
+  },
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushGraph);
+  window.addEventListener("beforeunload", flushGraph);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushGraph();
+  });
+}
+
 export const useStudio = create<StudioState>()(
   persist(
     (set, get) => ({
@@ -205,6 +273,7 @@ export const useStudio = create<StudioState>()(
       pendingLayout: false,
       past: [],
       future: [],
+      clipboard: null,
 
       onNodesChange: (changes) =>
         set((s) => {
@@ -351,6 +420,169 @@ export const useStudio = create<StudioState>()(
             ),
           };
         }),
+
+      copySelection: () => {
+        const s = get();
+        const ids = new Set(s.nodes.filter((n) => n.selected).map((n) => n.id));
+        if (!ids.size) return 0;
+        const byId = new Map(s.nodes.map((n) => [n.id, n]));
+        // A group carries its children, whose positions are relative to it.
+        for (const node of s.nodes) {
+          if (node.parentId && ids.has(node.parentId)) ids.add(node.id);
+        }
+        const nodes = s.nodes
+          .filter((node) => ids.has(node.id))
+          .map((node) => {
+            const parent = node.parentId ? byId.get(node.parentId) : undefined;
+            const detached = !!node.parentId && !ids.has(node.parentId);
+            return {
+              ...node,
+              // A node whose group was not copied keeps its place on the canvas.
+              position:
+                detached && parent
+                  ? {
+                      x: node.position.x + parent.position.x,
+                      y: node.position.y + parent.position.y,
+                    }
+                  : node.position,
+              data: { ...node.data },
+              selected: false,
+              dragging: false,
+              measured: undefined,
+              ...(detached ? { parentId: undefined, extent: undefined } : {}),
+            };
+          });
+        const edges = s.edges
+          .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
+          .map((edge) => ({ ...edge, selected: false }));
+        set({ clipboard: { nodes, edges } });
+        return nodes.length;
+      },
+
+      cutSelection: () => {
+        const copied = get().copySelection();
+        if (copied) get().deleteSelected();
+        return copied;
+      },
+
+      pasteClipboard: () => {
+        const s = get();
+        const clipboard = s.clipboard;
+        if (!clipboard || !clipboard.nodes.length) return 0;
+        // New ids for every pasted node, so the clipboard can be pasted again.
+        const ids = new Map<string, string>();
+        for (const node of clipboard.nodes) {
+          ids.set(node.id, uid(getDefinition(node.data.definitionId)?.kind ?? "node"));
+        }
+        const nodes: BlueprintNode[] = clipboard.nodes.map((node) => {
+          const parentId = node.parentId ? ids.get(node.parentId) : undefined;
+          return {
+            ...node,
+            id: ids.get(node.id) as string,
+            data: { ...node.data },
+            position: node.parentId
+              ? { ...node.position }
+              : { x: node.position.x + 40, y: node.position.y + 40 },
+            selected: true,
+            dragging: false,
+            measured: undefined,
+            ...(parentId
+              ? { parentId, extent: "parent" as const }
+              : { parentId: undefined, extent: undefined }),
+          };
+        });
+        const edges: BlueprintEdge[] = clipboard.edges.map((edge) => ({
+          ...edge,
+          id: uid("e"),
+          source: ids.get(edge.source) as string,
+          target: ids.get(edge.target) as string,
+          selected: false,
+        }));
+        set((state) => ({
+          ...historyPatch(state),
+          // The pasted nodes become the selection, so Enter/Organize act on them.
+          nodes: [
+            ...state.nodes.map((node) =>
+              node.selected ? { ...node, selected: false } : node,
+            ),
+            ...nodes,
+          ],
+          edges: [
+            ...state.edges.map((edge) =>
+              edge.selected ? { ...edge, selected: false } : edge,
+            ),
+            ...edges,
+          ],
+        }));
+        return nodes.length;
+      },
+
+      duplicateSelection: () => {
+        if (!get().copySelection()) return 0;
+        return get().pasteClipboard();
+      },
+
+      selectAll: () =>
+        set((s) => ({ nodes: s.nodes.map((node) => ({ ...node, selected: true })) })),
+
+      replaceInNodeText: (query, replacement, caseSensitive = false) => {
+        const needle = query.trim();
+        if (!needle) return 0;
+        // A plain scan, not a RegExp: node values contain `.`, `[`, `$` and `\`,
+        // and the query should match them literally.
+        const fold = (text: string) => (caseSensitive ? text : text.toLowerCase());
+        const target = fold(needle);
+        const countIn = (text: string): number => {
+          const haystack = fold(text);
+          let from = 0;
+          let found = 0;
+          while (true) {
+            const at = haystack.indexOf(target, from);
+            if (at < 0) return found;
+            found += 1;
+            from = at + target.length;
+          }
+        };
+        const replaceIn = (text: string): string => {
+          const haystack = fold(text);
+          let out = "";
+          let from = 0;
+          while (true) {
+            const at = haystack.indexOf(target, from);
+            if (at < 0) return out + text.slice(from);
+            out += text.slice(from, at) + replacement;
+            from = at + target.length;
+          }
+        };
+        // Identity fields: rewriting a definition, operator or library id would
+        // turn a node into another kind rather than renaming a value.
+        const fixed = new Set([
+          "definitionId",
+          "label",
+          "op",
+          "builtin",
+          "library",
+          "declType",
+          "returnType",
+        ]);
+        let total = 0;
+        const nodes = get().nodes.map((node) => {
+          let changed = false;
+          const data: GraphNodeData = { ...node.data };
+          for (const [key, value] of Object.entries(data)) {
+            if (fixed.has(key) || typeof value !== "string") continue;
+            const hits = countIn(value);
+            if (!hits) continue;
+            data[key] = replaceIn(value);
+            total += hits;
+            changed = true;
+          }
+          return changed ? { ...node, data } : node;
+        });
+        if (!total) return 0;
+        set((s) => ({ ...historyPatch(s), nodes }));
+        return total;
+      },
 
       setLanguage: (language) =>
         set((s) => {
@@ -528,6 +760,7 @@ export const useStudio = create<StudioState>()(
     {
       name: "dimensional-coder",
       version: 1,
+      storage: graphStorage,
       partialize: (state) =>
         ({
           nodes: state.nodes,

@@ -109,7 +109,12 @@ Standard-library nodes need no entry: their snippet is the target's own `api` li
   package. The Import picker lists the whole catalog (marking target-missing entries), and `validate.ts`
   turns an install command into the Problems-panel reminder for either an Import node or a qualified
   library call. Add a common qualified prefix to `LIBRARY_CALL_HINTS` (and a receiver alias to
-  `LIBRARY_RECEIVER_HINTS`) only when it is unambiguous; run `npm run check:libraries` after any change.
+  `LIBRARY_RECEIVER_HINTS`) only when it is unambiguous; run `npm run check:libraries` after any change —
+  it prints the catalog totals (libraries, import lines, install commands) and is part of `npm run build`.
+  A new domain also needs a member in the `LibraryGroup` union and a group note in
+  `src/docs/libraryNotes.ts`, which is where per-library teaching notes live; both are shown by the API
+  Docs panel. Leave a target out of an entry rather than inventing a line for it, and never put a
+  package's own API in this table.
   Never put a package's API into this table — Call Function, Method Call and Raw Code stay the way to
   use a library's functions, so an unlisted package is still usable.
 - `src/model/arrange.ts` is the **Organize** layout. It reads the wires: exec order sequences the main

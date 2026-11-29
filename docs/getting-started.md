@@ -77,6 +77,13 @@ mismatch. The matching import line is written for the selected target. External 
 reminder fires even when the call has no Import node. Method calls on a known receiver such as `np` or
 `pd` are detected too. The **API Docs** panel has the full per-target library list and install notes.
 
+The catalog is not limited to application code: it also covers audio devices and files, MIDI keyboards,
+keyboard input and hotkeys, Bluetooth LE, serial ports, GPIO and I2C buses, Linux kernel modules and
+system calls, binary packing and bit flags, statistics, symbolic and numerical calculus, FFTs and
+filters, physical units and 2D/3D physics. An entry has a line only for targets that really have such a
+library — 3D physics has no Go or Java entry, and assembly has no import mechanism — and the picker
+marks the missing combinations instead of guessing an include.
+
 **Checking syntax.** Open **Problems** and press **Check syntax** to compile or parse the generated code
 for the current target without running it. Python, C++, C#, Go, Rust, Java, Lua and Perl use their real
 toolchains when installed. SQL needs a live PostgreSQL server and assembly needs Linux, so the panel says
@@ -102,7 +109,9 @@ The bar above the canvas searches every node's name, the values it holds and its
 you type has to appear somewhere in the node, so `print text` finds a Print node whose text holds
 "text". Matching nodes get a yellow ring and the bar counts them; `×` clears the search.
 
-Searching only highlights — nothing in the graph changes and the query is not saved with it.
+Searching only highlights — nothing in the graph changes and the query is not saved with it. Press
+the **⇄** button beside the box to open a replace row: it rewrites text in node values, names and
+comments and reports how many matches changed, leaving each node's type, operator and library alone.
 
 ## 6. Run it
 
@@ -136,7 +145,29 @@ mapped, and read the warnings for what did not.
 `Ctrl+S` (or **Save**) writes a `.json` graph. **Open** loads it back. The last graph and target are
 restored automatically the next time you launch.
 
-## 9. Next steps
+**History** is the safety net behind that: a version is recorded a couple of seconds after every
+change, and the panel restores any of the last 40 (snapshotting the graph it replaces first). Its
+**Saved graphs** tab keeps named graphs on this computer, so you can park one idea and start another
+without a file dialog.
+
+## 9. Or type the code instead
+
+**Code** in the toolbar opens an editor beside the canvas for the selected target. Type or paste a
+program, then press **Refresh graph** (or `Ctrl+Enter`): DimensionalCoder parses it with the same
+importer **Open** uses and replaces the canvas with the graph it describes. The panel reports how many
+statements mapped and lists anything that had to become a Raw Code node.
+
+- **Use graph's code** fills the editor with the current graph's generated code, so you can edit the
+  output and rebuild from it.
+- Each target keeps its own draft. Switching Target keeps your Python while you look at Go.
+- Python, C++, C#, Go, Rust, Java and SQL can be rebuilt as graphs. Lua, Perl and Assembly are
+  output-only, and the panel says so rather than pretending.
+- The graph being replaced is snapshotted first, so **History** can bring it back.
+
+`Ctrl+K` opens a command palette with every action, sample and target, and `Ctrl+C` / `Ctrl+X` /
+`Ctrl+V` / `Ctrl+D` copy, cut, paste and duplicate the selected nodes with their links.
+
+## 10. Next steps
 
 - [docs/nodes.md](nodes.md) — every node, its pins, and the API each target emits.
 - [docs/languages.md](languages.md) — how each target models values, and its limits.

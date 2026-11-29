@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countProblems, validateGraph, type Diagnostic } from "../model/validate";
 import { useStudio } from "../model/store";
+import { graphContentKey } from "../model/graphKey";
 import { LANGUAGE_FILES, LANGUAGE_LABELS, type LanguageId } from "../model/types";
 import type { DesktopSyntaxResult } from "../electron";
 
@@ -29,17 +30,20 @@ export function ProblemsPanel({
   onClose,
   onFocusNode,
 }: Props) {
-  const nodes = useStudio((s) => s.nodes);
-  const edges = useStudio((s) => s.edges);
+  // The key changes only when the program does, so dragging a node neither
+  // re-renders this panel nor re-validates the graph.
+  const contentKey = useStudio((s) => graphContentKey(s.nodes, s.edges));
   const [syntax, setSyntax] = useState<DesktopSyntaxResult | null>(null);
   const [checking, setChecking] = useState(false);
   const requestSeq = useRef(0);
   const desktop = typeof window !== "undefined" ? window.studio : undefined;
 
-  const diagnostics = useMemo(
-    () => validateGraph(nodes, edges, language),
-    [nodes, edges, language],
-  );
+  const diagnostics = useMemo(() => {
+    // The badge on the toolbar already covers the closed panel.
+    if (!open) return [];
+    const { nodes, edges } = useStudio.getState();
+    return validateGraph(nodes, edges, language);
+  }, [open, language, contentKey]);
 
   // A previous result describes other code; discard it instead of showing a
   // misleading pass after the graph changes.

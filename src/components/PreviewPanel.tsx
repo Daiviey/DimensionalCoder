@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { generateCode } from "../codegen";
 import { emptySource } from "../model/languageSyntax";
 import { useStudio } from "../model/store";
+import { graphContentKey } from "../model/graphKey";
 import { LANGUAGE_FILES, LANGUAGE_LABELS, type LanguageId } from "../model/types";
 
 interface Props {
@@ -15,12 +16,14 @@ interface Props {
  * regenerated as the graph or target changes.
  */
 export function PreviewPanel({ open, language, onClose }: Props) {
-  const nodes = useStudio((s) => s.nodes);
-  const edges = useStudio((s) => s.edges);
-  const result = useMemo(
-    () => (open ? generateCode(language, nodes, edges) : null),
-    [open, language, nodes, edges],
-  );
+  // Regenerate only when the program changes: with `nodes` in the dependency
+  // list every drag frame rewrote the whole file here.
+  const contentKey = useStudio((s) => graphContentKey(s.nodes, s.edges));
+  const result = useMemo(() => {
+    if (!open) return null;
+    const { nodes, edges } = useStudio.getState();
+    return generateCode(language, nodes, edges);
+  }, [open, language, contentKey]);
 
   if (!open || !result) return null;
 

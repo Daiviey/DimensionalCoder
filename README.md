@@ -41,10 +41,12 @@ It is a two-way tool:
 | **Real compilers, not templates** | Every generator is hand-written against the target's own runtime rules — `std::vector<int>` and helpers for C++, `List<long>` and `studioMap` for Java, `HashMap<String, String>` for Rust, `jsonb` for SQL, syscall-only assembly. The generated programs are compiled and run during development. |
 | **Faithful importer** | Python is parsed by CPython itself (`ast` + `tokenize`); C-family languages by a token parser that understands declarations, loops, `try`/`catch`, `throw`/`panic` and template types. |
 | **Runs your program** | The **Run** button in the code panel writes the program to a temporary folder, invokes the real toolchain, and shows exit code, stdout and stderr. |
+| **Type code in** | The **Code** panel is an editor for the selected target: type or paste a program and press **Refresh graph** to rebuild the canvas from it. It uses the same importer as **Open**, keeps a separate draft for every target, and says so when a target (Lua, Perl, Assembly) is output-only. |
+| **Nothing lost** | A version is recorded a couple of seconds after every change: **History** restores any of the last 40, and saves named graphs on this computer. No file dialog needed. |
 | **Problems panel** | Structural checks (missing Start, unreachable nodes, duplicate declarations, value loops), the generator's per-target warnings, and a **Check syntax** action that compiles or parses the generated target — no run. Graph diagnostics link back to their node. |
-| **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. The **Import** node also has a library catalog: every entry is selectable, the target's own import line is written when it has one, and entries this target cannot import are marked in the picker. Standard libraries plus common packages such as NumPy, pandas, YAML, CSV, Pillow, SQLAlchemy, Flask, fmt, Newtonsoft.Json, Gin, Serde, Jackson, GoogleTest, Cobra, Axum, Gson, LuaSocket, DBI and pgvector. External packages are flagged in **Problems** with the install command, including when a qualified call such as `np.mean` or `fmt::format` uses the package without an Import node. |
+| **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. The **Import** node also has a library catalog: every entry is selectable, the target's own import line is written when it has one, and entries this target cannot import are marked in the picker. Standard libraries plus common packages such as NumPy, pandas, YAML, CSV, Pillow, SQLAlchemy, Flask, fmt, Newtonsoft.Json, Gin, Serde, Jackson, GoogleTest, Cobra, Axum, Gson, LuaSocket, DBI and pgvector, plus audio, MIDI and keyboard input, Bluetooth LE, serial and GPIO hardware, kernel and system calls, binary data and bit flags, statistics, calculus, FFTs, units and 2D/3D physics. External packages are flagged in **Problems** with the install command, including when a qualified call such as `np.mean` or `fmt::format` uses the package without an Import node. |
 | **Watch the logic run** | **Simulate** pulses the nodes and wires in the order the program executes them — If/While/For Each decide their branch from the values on the data wires, loops repeat, called functions are stepped into — at a pace you can follow. Escape stops it, and the canvas is never modified. |
-| **Find, tidy, read** | A search bar above the canvas rings every node whose name, value or type matches; **Organize** lays the graph out from its wires, in execution order, with nothing overlapping; **Preview** shows the whole script beside the canvas, regenerated as you edit. |
+| **Find, tidy, read** | A search bar above the canvas rings every node whose name, value or type matches, and replaces text across node values; **Organize** lays the graph out from its wires, in execution order, with nothing overlapping; **Preview** shows the whole script beside the canvas, regenerated as you edit. `Ctrl+C`/`X`/`V` copy, cut and paste a selection with its links, `Ctrl+D` duplicates it, and `Ctrl+K` opens a command palette with every action, sample and target. |
 | **Guided starting points** | **Sample** opens 22 ready-made graphs — a first variable, comparisons, loops that count up, down, stop or skip, list and text handling, functions with and without a loop inside, and try/catch — each wired the way the generators expect and each printing something you can check. |
 | **Same output everywhere** | A list prints the way Python prints it, `[1, 2, 3]` and `['red', 'green']`, in Python, C++, C#, Go, Rust, Java, Lua and Perl. Booleans are the one deliberate difference (`True` in Python and C#, `true` in most, `1` in Perl, which has no boolean type). |
 
@@ -108,8 +110,8 @@ npm run build:exe    # portable Windows executable in release/DimensionalCoder.e
 Click a node to drop it in the middle of the canvas, or drag it to a spot.
 
 **Toolbar.** Target language, node/link counts, Undo/Redo, Problems, **Organize**, **Simulate**,
-Group/Ungroup, Delete, API Docs, Save, Open, **Sample** (a menu of presets), Clear, **Preview** (the
-side panel) and **Generate Code**.
+Group/Ungroup, Delete, API Docs, Save, **History**, Open, **Sample** (a menu of presets), Clear,
+**Code** (the editor), **Preview** (the side panel) and **Generate Code**.
 
 **Sample presets.** The Sample menu replaces the canvas with a working graph. Every preset is wired the
 way the generators expect, compiles and runs in the targets it fits, prints output you can compare with
@@ -157,6 +159,30 @@ the code shape that node writes in the selected target.
 **Code panel (Generate Code).** Tabs for all ten targets, with warnings per target, plus Copy,
 Save file, Export all, and **Run**.
 
+**Code editor (Code).** A panel beside the canvas, shaped like **Preview** but the other way round:
+type the program yourself and press **Refresh graph** (or `Ctrl+Enter`). The same importer as **Open**
+runs, the canvas is replaced with the graph it describes, and the panel reports the statement and node
+counts plus every construct that became a Raw Code node. **Use graph's code** fills the editor with
+the current graph's output; each target keeps its own draft, so switching Target does not throw away
+your Python while you look at Go. Python, C++, C#, Go, Rust, Java and SQL can be rebuilt; Lua, Perl and
+Assembly are output-only and the panel explains that instead of failing.
+
+**History.** Autosave writes a snapshot into a local version list shortly after every change. The
+panel lists the newest 40 with their time, target and node count: **Restore** replaces the canvas with
+one (the graph being replaced is snapshotted first), **Delete** drops it, and **Snapshot now** records
+the current graph explicitly. Its **Saved graphs** tab keeps named graphs on this computer — save the
+one you are working on, reopen it later, or delete it. Nothing leaves the machine.
+
+**Command palette (`Ctrl+K`, or `⌘K` beside the search box).** Every action in one searchable list:
+save and open, the panels, Organize, Simulate, fit and frame, clipboard, every Sample and every Target.
+Arrow keys move, Enter runs, Escape closes.
+
+**Clipboard and replace.** `Ctrl+C` / `Ctrl+X` / `Ctrl+V` copy, cut and paste the selected nodes with
+the links between them; `Ctrl+D` duplicates in place; `Ctrl+A` selects everything; pasting keeps
+selecting what it pasted so it can be moved or organized straight away. The **⇄** button beside the
+search box opens a replace row that rewrites text in node values, names and comments — the node's type,
+operator and library are left alone — and reports how many matches changed.
+
 **Problems panel.** Structural and generator diagnostics, plus **Check syntax**. The check uses the
 active target's real compiler or parser (`py_compile`, `g++ -fsyntax-only`, `dotnet build`, `go build`,
 `rustc --emit=metadata`, `javac`, Lua `luac -p` (or `loadfile`) or `perl -c`) and reports its output
@@ -164,10 +190,15 @@ without running the program. SQL needs a live PostgreSQL server and assembly nee
 were not checked. Clicking a problem centres its node.
 
 **API Docs panel.** The reference for the selected target: language syntax, built-in node operations and
-the library catalog behind the Import node — standard libraries plus common specialized packages.
+the library catalog behind the Import node — standard libraries plus specialized packages for application
+code, audio and MIDI, Bluetooth and serial hardware, systems programming, mathematics and calculus,
+physics and the sciences. Every entry is listed on every target; the ones that target has no line for
+are marked, so assembly shows the catalog but imports nothing.
 
-Keyboard: `Ctrl+S` save, `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo, `F` fit the graph,
-`Delete` remove the selection, `Escape` stop a running **Simulate**.
+Keyboard: `Ctrl+S` save, `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo, `Ctrl+K` command palette,
+`Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` / `Ctrl+A` clipboard and selection, `Ctrl+Enter` refresh the
+graph from the code editor, `F` fit the graph, `Delete` remove the selection, `Escape` stop a running
+**Simulate** or close the palette.
 
 ---
 
@@ -277,11 +308,12 @@ DimensionalCoder/
 ├── src/
 │   ├── model/              Types, registry, built-ins (with the Lua/Perl emitters), library catalog,
 │   │                        store, presets, arrange, search, tooltip snippets, simulation,
-│   │                        save/load, validation
+│   │                        save/load, validation, local history and saved graphs
 │   ├── import/             Tokenizer + CPython importers, AST→graph builder, loop lowering
 │   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), lua, perl, sql
 │   │                        and asm modules
-│   ├── components/         Palette, Toolbar, Search bar, Preview panel, Code panel, Problems, API docs
+│   ├── components/         Palette, Toolbar, Search bar, Preview panel, Code editor, History,
+│   │                        Command palette, Code panel, Problems, API docs
 │   ├── docs/api.ts         Language/API reference content shown in the Docs panel
 │   ├── nodes/              React Flow node renderers
 │   └── App.tsx             Canvas, import/save wiring, Convert box
@@ -335,6 +367,8 @@ npm run docs:nodes
 |---|---|
 | **Run** says a toolchain is missing | Install it and make sure the command is on `PATH`, then restart DimensionalCoder. Detection runs at startup. |
 | Python import uses the fallback parser | Install a real CPython 3 (the Store alias does not count) and reopen the file. |
+| **Refresh graph** finds nothing | The Code panel parses the selected **Target**, not the text's own language: choose Python before pasting Python. Lua, Perl and Assembly cannot be rebuilt at all. |
+| A restore brought back the wrong graph | **History** snapshots the graph being replaced first, so the previous state is the entry directly above the one you restored. |
 | SQL Run asks for a database | Set `DATABASE_URL` (or `STUDIO_DATABASE_URL`) and start the app from that shell. |
 | Assembly Run refuses | The assembly target is Linux x86-64; run it on Linux or WSL. |
 | A node is missing from the palette | That node has no emitter for the selected target — switch target or check [docs/nodes.md](docs/nodes.md). |

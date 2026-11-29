@@ -25,18 +25,25 @@ cannot import it. External packages also produce a Problems reminder with the in
 selected target — for example `pip install numpy`, `vcpkg install fmt`, `cargo add serde` or
 `luarocks install luasocket`.
 
+The catalog is grouped by domain: standard library, collections, data and science, files and OS, web
+and network, serialization, testing, CLI, database and runtime, plus audio, input and MIDI, wireless,
+hardware, systems, mathematics and physics. A group only says where to look — every entry is listed for
+every target, and an entry carries a line only for the targets that really have such a library. There is
+no 3D physics package for Go or Java, no Bluetooth package for Perl, and Assembly has no import
+mechanism at all, so those combinations are marked in the picker rather than invented.
+
 | Target | Standard-library examples | Specialized packages (catalog examples) |
 |---|---|---|
-| Python | math, random, datetime, pathlib, json, re, collections, argparse, threading, sqlite3, hashlib, csv, uuid, zipfile, logging | NumPy, pandas, SciPy, Matplotlib, requests, pytest, PyYAML, Pillow, Flask, SQLAlchemy, pydantic, Redis, PyMongo, gRPC |
-| C++ | `<cmath>`, `<random>`, `<chrono>`, `<filesystem>`, `<regex>`, `<thread>`, STL containers | fmt, Eigen, Boost, spdlog, nlohmann/json, CLI11, cURL, yaml-cpp, OpenCV, libpqxx, GoogleTest, Catch2, gRPC, protobuf |
-| C# | System, Collections.Generic, Text.Json, IO, Net.Http, Security.Cryptography | Newtonsoft.Json, Dapper, Serilog, Entity Framework Core, System.CommandLine, xUnit, YamlDotNet, CsvHelper, ImageSharp, FluentValidation, Moq, StackExchange.Redis, MongoDB, gRPC |
-| Go | fmt, strings, strconv, sort, math, math/rand, time, os, encoding/json, net/http, regexp, database/sql, encoding/csv, errors, archive/zip, image | Gin, GORM, Zap, Testify, Echo, Cobra, Chi, sqlx, validator, go-redis, MongoDB, gRPC, YAML |
-| Rust | std::collections, std::fs, std::time, std::thread, std::sync, std::env | Serde, Serde JSON, rand, regex, Tokio, Reqwest, Clap, serde_yaml, csv, uuid, image, Axum, SQLx, validator, anyhow, thiserror, Chrono, tracing, tonic, prost |
-| Java | java.util, java.time, java.nio.file, java.util.regex, java.util.concurrent, java.security, java.sql, java.util.zip | Jackson, JUnit 5, SLF4J, Guava, Gson, Hibernate, Spring Boot, Log4j2, Mockito, SnakeYAML, Commons CSV, Jedis, MongoDB, gRPC |
-| Lua | string, table, math, io, os, coroutine | LuaSocket, LÖVE, LPeg, lua-cjson, Penlight, busted, LuaFileSystem, dkjson, lyaml, redis-lua |
-| Perl | strict, warnings, List::Util, File::Spec, JSON::PP, Digest::SHA, Getopt::Long | DBI, LWP::UserAgent, Moose, YAML::XS, Text::CSV, Try::Tiny, Imager, Mojolicious, Log::Log4perl |
+| Python | math, random, datetime, pathlib, json, re, collections, argparse, threading, sqlite3, hashlib, csv, uuid, zipfile, logging, struct, ctypes, statistics | NumPy, pandas, SciPy, Matplotlib, requests, pytest, PyYAML, Pillow, Flask, SQLAlchemy, pydantic, Redis, PyMongo, gRPC, sounddevice, soundfile, pyserial, pynput, mido, bleak, smbus2, gpiozero, bitarray, sympy, pint, pymunk, pybullet |
+| C++ | `<cmath>`, `<random>`, `<chrono>`, `<filesystem>`, `<regex>`, `<thread>`, `<bitset>`, `<cstdint>`, `<numeric>`, `<linux/module.h>`, `<sys/syscall.h>`, STL containers | fmt, Eigen, Boost, spdlog, nlohmann/json, CLI11, cURL, yaml-cpp, OpenCV, libpqxx, GoogleTest, Catch2, gRPC, protobuf, PortAudio, libsndfile, RtMidi, SimpleBLE, libserialport, libgpiod, Box2D, Bullet, FFTW, Boost.Units, GiNaC |
+| C# | System, Collections.Generic, Text.Json, IO, Net.Http, Security.Cryptography, Buffers.Binary, Runtime.InteropServices, IO.Ports | Newtonsoft.Json, Dapper, Serilog, Entity Framework Core, System.CommandLine, xUnit, YamlDotNet, CsvHelper, ImageSharp, FluentValidation, Moq, StackExchange.Redis, MongoDB, gRPC, NAudio, DryWetMidi, Plugin.BLE, System.Device.Gpio, UnitsNet, Aether.Physics2D, BepuPhysics, MathNet.Numerics, MathNet.Symbolics |
+| Go | fmt, strings, strconv, sort, math, math/rand, math/bits, time, os, encoding/json, encoding/binary, net/http, regexp, database/sql, encoding/csv, errors, archive/zip, image | Gin, GORM, Zap, Testify, Echo, Cobra, Chi, sqlx, validator, go-redis, MongoDB, gRPC, YAML, oto, go-audio/wav, tcell, gomidi, go-ble, go.bug.st/serial, periph.io, gonum, x/sys/unix, martinlindhe/unit |
+| Rust | std::collections, std::fs, std::time, std::thread, std::sync, std::env, std::f64::consts | Serde, Serde JSON, rand, regex, Tokio, Reqwest, Clap, serde_yaml, csv, uuid, image, Axum, SQLx, validator, anyhow, thiserror, Chrono, tracing, tonic, prost, rodio, hound, crossterm, midir, btleplug, serialport, rppal, linux-embedded-hal, byteorder, bitflags, libc, statrs, symbolica, peroxide, uom, rapier2d, rapier3d, rustfft |
+| Java | java.util, java.time, java.nio.file, java.util.regex, java.util.concurrent, java.security, java.sql, java.util.zip, java.nio.ByteBuffer, java.util.BitSet, javax.sound.sampled, javax.sound.midi | Jackson, JUnit 5, SLF4J, Guava, Gson, Hibernate, Spring Boot, Log4j2, Mockito, SnakeYAML, Commons CSV, Jedis, MongoDB, gRPC, JLine, bluez-dbus, jSerialComm, Pi4J, JNA, commons-math3, Symja, Indriya, JBox2D |
+| Lua | string, table, math, io, os, coroutine (`string.pack` for binary data) | LuaSocket, LÖVE, LPeg, lua-cjson, Penlight, busted, LuaFileSystem, dkjson, lyaml, redis-lua, luasdl2, rs232, linenoise |
+| Perl | strict, warnings, List::Util, File::Spec, JSON::PP, Digest::SHA, Getopt::Long, POSIX | DBI, LWP::UserAgent, Moose, YAML::XS, Text::CSV, Try::Tiny, Imager, Mojolicious, Log::Log4perl, Audio::Wav, Device::SerialPort, MIDI::Simple, Term::ReadKey, Statistics::Descriptive, Math::Symbolic, Bit::Vector, Sys::Syscall |
 | PostgreSQL | built-in text, array, numeric and jsonb functions | PostGIS, pgcrypto, pg_trgm, pgvector (through CREATE EXTENSION) |
-| Assembly | none — the target is syscall-only by design | none |
+| Assembly | none — the target is syscall-only by design | none — the picker marks every catalog entry as unavailable, since assembly has no import mechanism |
 
 ## Checking generated syntax
 

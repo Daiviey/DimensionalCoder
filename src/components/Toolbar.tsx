@@ -14,6 +14,9 @@ interface Props {
   simulating: boolean;
   onPreview: () => void;
   previewOpen: boolean;
+  onSource: () => void;
+  sourceOpen: boolean;
+  onHistory: () => void;
   problemCounts: { errors: number; warnings: number };
 }
 
@@ -28,6 +31,9 @@ export function Toolbar({
   simulating,
   onPreview,
   previewOpen,
+  onSource,
+  sourceOpen,
+  onHistory,
   problemCounts,
 }: Props) {
   const language = useStudio((s) => s.language);
@@ -146,6 +152,13 @@ export function Toolbar({
         </button>
         <button
           className="tb-btn"
+          onClick={onHistory}
+          title="Autosaved versions and named graphs kept on this computer"
+        >
+          History
+        </button>
+        <button
+          className="tb-btn"
           onClick={onLoad}
           title="Open a saved graph (.json) or import a Python, C++, C#, Go, Rust, Java or SQL file as a graph"
         >
@@ -182,6 +195,13 @@ export function Toolbar({
         </div>
         <button className="tb-btn danger" onClick={clear} title="Remove every node">
           Clear
+        </button>
+        <button
+          className={`tb-btn ${sourceOpen ? "active" : ""}`}
+          onClick={onSource}
+          title="Type code in the selected target and rebuild the graph from it"
+        >
+          Code
         </button>
         <button
           className={`tb-btn ${previewOpen ? "active" : ""}`}

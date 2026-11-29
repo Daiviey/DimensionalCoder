@@ -87,6 +87,8 @@ keeps failing, check `py -3 --version` in a terminal.
 | `"X" is not supported by the selected target` | The node has no emitter for this language; switch target or replace it. |
 | `The X library has no Y import line` | The Import node keeps a library id that this target cannot import; choose another library or use a Custom statement. |
 | `The X library is an external dependency` | The graph uses a package outside the target's standard library, from an Import node, a qualified call such as `np.mean`, or a method receiver such as `pd`; run the install command in the warning before running the generated program. |
+| Generated serial, GPIO, I2C, Bluetooth or audio code finds no device | Those catalog entries talk to the machine, not only to a library: the board, COM/tty port, adapter or sound device has to exist, be permitted for your user (Linux usually needs the `dialout` or `gpio` group) and be free. The install command in the reminder only adds the package. |
+| A kernel module import does not compile | `<linux/module.h>` and Rust's `kernel` crate only build inside a kernel tree, against the running kernel's headers. Build with the kernel's own Makefile (or `rust/make`), not with plain `g++` or `rustc`. |
 | `has nothing connected to "…"` | An input pin that the node needs is empty. |
 | `Syntax check unavailable` | The active target's compiler/parser is not installed, or SQL needs a live PostgreSQL server / assembly needs Linux. Install the toolchain, or use Run for SQL in its real environment. |
 | `Syntax check failed` | The generated code does not compile or parse. Read the compiler output in the panel; the graph or a Raw Code / library line is the usual cause. |

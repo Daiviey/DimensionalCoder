@@ -32,6 +32,20 @@ const GROUP_NOTES: Record<string, string> = {
     "Database clients and ORMs. Learn the difference between a connection, a connection pool and a transaction; almost every production incident here is one of those three.",
   Runtime:
     "Runtime support code: logging, errors, validation, crypto, UUIDs, configuration. These are cross-cutting concerns, so decide policy once rather than per call site.",
+  Audio:
+    "Audio work is real-time by nature: keep buffer sizes small, never allocate inside the callback, and expect device sample rates that differ from the file's.",
+  "Input & MIDI":
+    "Input devices are event streams. Read events on one thread, keep the handler short, and debounce keys and note-on/note-off pairs so a held key or pedal cannot flood the queue.",
+  Wireless:
+    "Radio links drop. Assume every connection can fail mid-transfer, reconnect with backoff, and treat the negotiated MTU and characteristic sizes as hard limits.",
+  Hardware:
+    "Hardware code runs where it can hang or damage things: close ports and release pins in a finally-style block, set timeouts on every read, and keep the baud rate or bus speed in one named constant.",
+  Systems:
+    "This layer sits below the language's safety net. Check every return code, keep buffers and bit widths explicit, and remember that a mistake here can corrupt memory or a running system.",
+  Mathematics:
+    "Numerical code has accuracy limits: floating point is not exact, many routines expect sorted or normalised input, and results near zero can lose precision. State the tolerance your code accepts.",
+  Physics:
+    "Simulations advance in fixed time steps. Keep the step small and constant, use the library's units and vectors instead of tuples, and expect tunnelling when bodies move faster than one step of their size.",
 };
 
 const SPECIFIC_NOTES: Record<string, string[]> = {
@@ -395,6 +409,90 @@ const SPECIFIC_NOTES: Record<string, string[]> = {
     "dkjson is a pure-Lua JSON encoder/decoder with no C dependency, which makes it easy to ship.",
     "`dkjson.decode` returns the value plus a position and an error; check all three for strict parsing.",
     "It is slower than lua-cjson; choose dkjson for portability and cjson for throughput.",
+  ],
+  serial: [
+    "Open the port with an explicit baud rate, data bits, parity and stop bits; the device's datasheet is the contract.",
+    "Reads return what has arrived so far, not a whole message. Frame your own messages (a length prefix or a terminator) and buffer until one is complete.",
+    "Always set a read timeout, or a disconnected device will block the program forever.",
+  ],
+  "keyboard-input": [
+    "Terminal input is line-buffered until you switch the terminal to raw or cbreak mode, which you must restore on exit.",
+    "A key press is an event, not a character: arrows, function keys and modifiers arrive as escape sequences or key codes.",
+    "Global hotkeys need an OS-level hook or accessibility permission; a normal process only sees keys its own window holds.",
+  ],
+  midi: [
+    "MIDI carries notes, controllers and clock in 7-bit values from 0 to 127.",
+    "Every note_on needs a matching note_off; a missed note-off leaves a stuck note sounding.",
+    "Open ports by name rather than index, because indexes change when devices are plugged in.",
+  ],
+  ble: [
+    "Scanning and connecting are asynchronous and can take seconds; expose progress instead of blocking the UI.",
+    "GATT characteristics have a maximum payload (often 20 bytes without negotiation), so chunk larger writes.",
+    "Pairing state lives in the OS, not your program; handle the case where the device is already connected elsewhere.",
+  ],
+  gpio: [
+    "Pin numbers are ambiguous: physical header position, BCM number and wiringPi number all differ. Pick one scheme and name it.",
+    "Set the pin direction and initial level before using it, especially for outputs that drive a relay or transistor.",
+    "Never drive a pin beyond its logic voltage, and use the library's cleanup on exit so pins do not stay energised.",
+  ],
+  "i2c-spi": [
+    "I2C addresses are 7-bit on the wire but often written shifted; check the datasheet before you send.",
+    "Every sensor has a register map: write the register, then read the bytes, and respect any conversion delay.",
+    "SPI mode (clock polarity and phase), bit order and chip-select are per-device settings; getting them wrong returns plausible garbage.",
+  ],
+  binary: [
+    "Byte order and width are part of the format: write them down next to the struct definition.",
+    "Prefer fixed-width integers (`uint32`) over native `int` when a file or packet is involved.",
+    "Validate lengths before unpacking, or a truncated buffer becomes a crash or a silently wrong value.",
+  ],
+  bitflags: [
+    "Name every bit and combine masks with OR; magic numbers in a shift are unreadable a week later.",
+    "Test a bit with AND against its mask, clear it with AND NOT, and remember that sign bits make signed shifts implementation-defined.",
+  ],
+  syscalls: [
+    "A system call returns -1 and sets errno on failure; check it every time.",
+    "Buffers you hand to the kernel must stay alive and correctly sized for the duration of the call.",
+    "Use the platform's headers and constants rather than hard-coded numbers, which differ between architectures.",
+  ],
+  statistics: [
+    "Mean alone hides shape: report a spread (standard deviation, IQR) with it.",
+    "A sample's variance uses n-1; population variance uses n. Mixing them silently biases small samples.",
+    "Percentiles are interpolated differently across libraries, so compare like with like.",
+  ],
+  "symbolic-math": [
+    "Symbolic results are exact expressions, not numbers; evaluate them numerically only when needed.",
+    "Simplification is heuristic: two equivalent expressions may print differently.",
+    "Derivatives and integrals are returned unevaluated when the library has no closed form for them.",
+  ],
+  calculus: [
+    "Numerical integration error shrinks with step size and with the method's order; compare two step sizes to estimate it.",
+    "Quadrature needs a smooth, finite integrand. Split the range at discontinuities and handle singularities explicitly.",
+    "Root finders need a bracket or a good starting point, and can converge to the wrong root.",
+  ],
+  signals: [
+    "An FFT assumes a windowed, evenly sampled signal; leakage and aliasing come from ignoring that.",
+    "Check the Nyquist limit before trusting a frequency: sample at more than twice the highest frequency you expect.",
+    "Filter coefficients are tied to the sample rate, so recompute them after any resampling.",
+  ],
+  units: [
+    "Keep values in SI inside the program and convert only at input and output.",
+    "Unit libraries slow arithmetic down; use them at boundaries and plain numbers in tight loops.",
+    "Temperature is the classic trap: conversion factors are affine (offset plus scale), not pure ratios.",
+  ],
+  "physics-2d": [
+    "Bodies need a shape, a mass and a material; without them collisions either never happen or happen violently.",
+    "Apply impulses for jumps and hits and forces for thrust and gravity, rather than setting positions directly.",
+    "Fast, small objects tunnel through thin walls; enable continuous collision detection or thicken the walls.",
+  ],
+  "physics-3d": [
+    "3D solvers want a fixed timestep; stepping with the frame time makes behaviour depend on frame rate.",
+    "Contacts and constraints are solved iteratively: more iterations mean steadier stacks and a higher CPU cost.",
+    "Keep the collision margin small but non-zero, or resting bodies jitter.",
+  ],
+  "kernel-module": [
+    "A kernel module runs with no safety net: no bounds checks, no floating point, a small stack and no libc.",
+    "Every acquisition in init needs the mirror image in exit, or unloading leaks the resource.",
+    "Build against the exact running kernel's headers and expect to rebuild after every kernel upgrade.",
   ],
 };
 

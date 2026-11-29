@@ -16,6 +16,9 @@ import { Palette } from "./components/Palette";
 import { Toolbar } from "./components/Toolbar";
 import { SearchBar } from "./components/SearchBar";
 import { PreviewPanel } from "./components/PreviewPanel";
+import { SourcePanel, type SourceApplyResult } from "./components/SourcePanel";
+import { HistoryPanel } from "./components/HistoryPanel";
+import { CommandPalette, type PaletteCommand } from "./components/CommandPalette";
 import { CodePanel } from "./components/CodePanel";
 import { DocsPanel } from "./components/DocsPanel";
 import { ProblemsPanel } from "./components/ProblemsPanel";
@@ -23,6 +26,9 @@ import { generateAll, generateCode } from "./codegen";
 import { downloadText, parseGraphFile, serializeGraph } from "./model/io";
 import { countProblems, validateGraph } from "./model/validate";
 import { NODE_DEFINITIONS } from "./model/registry";
+import { PRESETS } from "./model/presets";
+import { recordHistory } from "./model/history";
+import { graphContentKey } from "./model/graphKey";
 import { simulateFlow, type SimStep } from "./model/simulate";
 import { detectLanguage } from "./import/parse";
 import { graphFromSource, type ImportResult } from "./import/toGraph";
@@ -58,6 +64,13 @@ function Studio() {
   const undo = useStudio((s) => s.undo);
   const redo = useStudio((s) => s.redo);
   const convertNode = useStudio((s) => s.convertNode);
+  const setLanguage = useStudio((s) => s.setLanguage);
+  const clearCanvas = useStudio((s) => s.clear);
+  const selectAll = useStudio((s) => s.selectAll);
+  const copySelection = useStudio((s) => s.copySelection);
+  const cutSelection = useStudio((s) => s.cutSelection);
+  const pasteClipboard = useStudio((s) => s.pasteClipboard);
+  const duplicateSelection = useStudio((s) => s.duplicateSelection);
 
   const { screenToFlowPosition, fitView, setCenter, getViewport } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -65,6 +78,9 @@ function Studio() {
   const noticeTimer = useRef<number | undefined>(undefined);
   const [panelOpen, setPanelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [report, setReport] = useState<ImportResult | null>(null);
@@ -79,9 +95,14 @@ function Studio() {
     }
   }, []);
 
+  // Everything below is derived from the graph's content, not from where its
+  // nodes sit on screen. Memoising on this key instead of on `nodes` keeps a
+  // drag from re-validating the graph and regenerating ten languages per frame.
+  const contentKey = graphContentKey(nodes, edges);
+
   const results = useMemo(
     () => (panelOpen ? generateAll(nodes, edges) : null),
-    [panelOpen, nodes, edges],
+    [panelOpen, contentKey],
   );
 
   // The problems panel mirrors the current target's generator result even
@@ -89,7 +110,7 @@ function Studio() {
   // compiles or parses, so the two actions always look at the same output.
   const generatorResult = useMemo(
     () => (problemsOpen ? generateCode(language, nodes, edges) : { code: "", warnings: [] }),
-    [problemsOpen, language, nodes, edges],
+    [problemsOpen, language, contentKey],
   );
   const generatorWarnings = generatorResult.warnings;
 
@@ -99,7 +120,7 @@ function Studio() {
       base.warnings += generatorWarnings.length;
     }
     return base;
-  }, [nodes, edges, language, generatorWarnings]);
+  }, [language, contentKey, generatorWarnings]);
 
   /** The one selected node the Convert box acts on, if exactly one is picked. */
   const selectedNode = useMemo(() => {
@@ -221,13 +242,14 @@ function Studio() {
       setSimulation(null);
       return;
     }
-    const steps = simulateFlow(nodes, edges);
+    const { nodes: current, edges: links } = useStudio.getState();
+    const steps = simulateFlow(current, links);
     if (!steps.length) {
       showNotice("Add a Start node to simulate the flow.");
       return;
     }
     setSimulation({ steps, index: 0 });
-  }, [simulation, nodes, edges, showNotice]);
+  }, [simulation, showNotice]);
 
   useEffect(() => {
     if (!simulation) return;
@@ -301,7 +323,14 @@ function Studio() {
   );
 
   const handleSave = useCallback(async () => {
-    const content = JSON.stringify(serializeGraph(nodes, edges, language), null, 2);
+    // Read the graph when Save runs instead of closing over it: the command
+    // palette keeps this callback, and the canvas changes on every drag.
+    const state = useStudio.getState();
+    const content = JSON.stringify(
+      serializeGraph(state.nodes, state.edges, state.language),
+      null,
+      2,
+    );
     if (window.studio) {
       const response = await window.studio.saveFile({
         title: "Save DimensionalCoder graph",
@@ -319,7 +348,7 @@ function Studio() {
     }
     downloadText("visual-code-graph.json", content);
     showNotice("Graph saved as JSON.");
-  }, [nodes, edges, language, showNotice]);
+  }, [showNotice]);
 
   const loadText = useCallback(
     async (name: string, text: string) => {
@@ -386,6 +415,170 @@ function Studio() {
     }
   }, [loadText, showNotice]);
 
+  /**
+   * Typed source → graph. The same importer the Open dialog uses, so code typed
+   * in the panel and code in a file rebuild exactly the same nodes.
+   */
+  const applySource = useCallback(
+    async (text: string): Promise<SourceApplyResult> => {
+      if (!text.trim()) {
+        return { ok: false, message: "Type some code first.", warnings: [] };
+      }
+      try {
+        const imported = await graphFromSource(text, language);
+        if (!imported.nodes.length) {
+          return {
+            ok: false,
+            message: imported.warnings[0] ?? "Nothing recognisable was found in that code.",
+            warnings: imported.warnings.slice(1),
+          };
+        }
+        // Keep the graph being replaced before it disappears from the canvas.
+        recordHistory(nodes, edges, language, "Before rebuilding from code");
+        loadGraph({ nodes: imported.nodes, edges: imported.edges, language });
+        window.setTimeout(() => fitView({ padding: 0.2 }), 60);
+        return {
+          ok: true,
+          message: `Graph rebuilt from ${imported.summary.statements} statements · ${imported.summary.nodes} nodes · ${imported.summary.edges} links · ${imported.engine}`,
+          warnings: imported.warnings,
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : "That code could not be read.",
+          warnings: [],
+        };
+      }
+    },
+    [nodes, edges, language, loadGraph, fitView],
+  );
+
+  // Autosave: a version is recorded shortly after the graph settles, so a bad
+  // edit is never more than a couple of clicks from being recovered.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      recordHistory(nodes, edges, language);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [nodes, edges, language]);
+
+  /** Every action, sample and target in one searchable list (Ctrl+K). */
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = [
+      { id: "save", label: "Save graph", keys: "Ctrl+S", run: () => void handleSave() },
+      { id: "open", label: "Open a graph or source file", run: () => void openFile() },
+      { id: "history", label: "History and saved graphs", run: () => setHistoryOpen(true) },
+      {
+        id: "source",
+        label: sourceOpen ? "Hide the code editor" : "Type code and rebuild the graph",
+        run: () => {
+          setPreviewOpen(false);
+          setSourceOpen((open) => !open);
+        },
+      },
+      {
+        id: "preview",
+        label: previewOpen
+          ? "Hide the generated code"
+          : "Show the generated code beside the canvas",
+        run: () => {
+          setSourceOpen(false);
+          setPreviewOpen((open) => !open);
+        },
+      },
+      { id: "generate", label: "Generate code for every target", run: () => setPanelOpen(true) },
+      {
+        id: "problems",
+        label: "Show problems and check syntax",
+        run: () => setProblemsOpen((open) => !open),
+      },
+      { id: "docs", label: "Open the API docs", run: () => setDocsOpen(true) },
+      { id: "arrange", label: "Organize the canvas from its wires", run: handleArrange },
+      {
+        id: "simulate",
+        label: simulation ? "Stop the simulation" : "Simulate the program flow",
+        run: handleSimulate,
+      },
+      {
+        id: "fit",
+        label: "Fit the whole graph in view",
+        keys: "F",
+        run: () => fitView({ padding: 0.2, duration: 300 }),
+      },
+      {
+        id: "frame",
+        label: "Frame the selected nodes",
+        run: () => {
+          const picked = useStudio.getState().nodes.filter((node) => node.selected);
+          if (picked.length) fitView({ padding: 0.3, duration: 300, nodes: picked });
+          else showNotice("Select a node first, then frame it.");
+        },
+      },
+      { id: "select-all", label: "Select every node", keys: "Ctrl+A", run: selectAll },
+      {
+        id: "copy",
+        label: "Copy the selection",
+        keys: "Ctrl+C",
+        run: () => {
+          const copied = copySelection();
+          if (copied) showNotice(`Copied ${copied} node${copied === 1 ? "" : "s"}.`);
+        },
+      },
+      {
+        id: "paste",
+        label: "Paste",
+        keys: "Ctrl+V",
+        run: () => {
+          const pasted = pasteClipboard();
+          if (pasted) showNotice(`Pasted ${pasted} node${pasted === 1 ? "" : "s"}.`);
+        },
+      },
+      {
+        id: "duplicate",
+        label: "Duplicate the selection",
+        keys: "Ctrl+D",
+        run: () => {
+          const copied = duplicateSelection();
+          if (copied) showNotice(`Duplicated ${copied} node${copied === 1 ? "" : "s"}.`);
+        },
+      },
+      { id: "clear", label: "Clear the canvas", run: clearCanvas },
+    ];
+    for (const preset of PRESETS) {
+      list.push({
+        id: `sample:${preset.id}`,
+        label: `Sample: ${preset.label}`,
+        hint: preset.hint,
+        run: () => loadPreset(preset.id),
+      });
+    }
+    for (const id of Object.keys(LANGUAGE_LABELS) as LanguageId[]) {
+      list.push({
+        id: `target:${id}`,
+        label: `Target: ${LANGUAGE_LABELS[id]}`,
+        run: () => setLanguage(id),
+      });
+    }
+    return list;
+  }, [
+    simulation,
+    sourceOpen,
+    previewOpen,
+    handleSave,
+    openFile,
+    handleArrange,
+    handleSimulate,
+    fitView,
+    showNotice,
+    selectAll,
+    copySelection,
+    pasteClipboard,
+    duplicateSelection,
+    clearCanvas,
+    loadPreset,
+    setLanguage,
+  ]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -395,10 +588,19 @@ function Studio() {
         target?.tagName === "SELECT" ||
         target?.isContentEditable;
       const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
       if (mod && event.key.toLowerCase() === "s") {
         event.preventDefault();
         void handleSave();
         return;
+      }
+      if (event.key === "Escape") {
+        setPaletteOpen(false);
+        setHistoryOpen(false);
       }
       if (typing) return;
       if (mod && event.key.toLowerCase() === "z") {
@@ -408,16 +610,50 @@ function Studio() {
       } else if (mod && event.key.toLowerCase() === "y") {
         event.preventDefault();
         redo();
+      } else if (mod && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        selectAll();
+      } else if (mod && event.key.toLowerCase() === "c") {
+        event.preventDefault();
+        const copied = copySelection();
+        if (copied) showNotice(`Copied ${copied} node${copied === 1 ? "" : "s"}.`);
+      } else if (mod && event.key.toLowerCase() === "x") {
+        event.preventDefault();
+        const cut = cutSelection();
+        if (cut) showNotice(`Cut ${cut} node${cut === 1 ? "" : "s"}.`);
+      } else if (mod && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        const pasted = pasteClipboard();
+        if (pasted) showNotice(`Pasted ${pasted} node${pasted === 1 ? "" : "s"}.`);
+      } else if (mod && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        const repeated = duplicateSelection();
+        if (repeated) showNotice(`Duplicated ${repeated} node${repeated === 1 ? "" : "s"}.`);
       } else if (event.key.toLowerCase() === "f" && !mod) {
         fitView({ padding: 0.2, duration: 300 });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleSave, undo, redo, fitView]);
+  }, [
+    handleSave,
+    undo,
+    redo,
+    fitView,
+    selectAll,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    duplicateSelection,
+    showNotice,
+  ]);
 
   return (
-    <div className={`app ${previewOpen ? "preview-open" : ""}`}>
+    <div
+      className={`app ${previewOpen ? "preview-open" : ""} ${
+        sourceOpen ? "source-open" : ""
+      }`}
+    >
       <Palette onAddNode={addAtCenter} />
       <main className="workspace">
         <Toolbar
@@ -429,8 +665,17 @@ function Studio() {
           onArrange={handleArrange}
           onSimulate={handleSimulate}
           simulating={Boolean(simulation)}
-          onPreview={() => setPreviewOpen((open) => !open)}
+          onSource={() => {
+            setPreviewOpen(false);
+            setSourceOpen((open) => !open);
+          }}
+          sourceOpen={sourceOpen}
+          onPreview={() => {
+            setSourceOpen(false);
+            setPreviewOpen((open) => !open);
+          }}
           previewOpen={previewOpen}
+          onHistory={() => setHistoryOpen(true)}
           problemCounts={problemCounts}
         />
         <input
@@ -440,7 +685,7 @@ function Studio() {
           className="hidden-file"
           onChange={handleOpen}
         />
-        <SearchBar />
+        <SearchBar onCommands={() => setPaletteOpen(true)} />
         <div className="canvas" ref={canvasRef} onDrop={onDrop} onDragOver={onDragOver}>
           <ReactFlow
             nodes={displayNodes}
@@ -512,6 +757,21 @@ function Studio() {
         open={previewOpen}
         language={language}
         onClose={() => setPreviewOpen(false)}
+      />
+
+      <SourcePanel
+        open={sourceOpen}
+        language={language}
+        onClose={() => setSourceOpen(false)}
+        onApply={applySource}
+      />
+
+      <HistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />
+
+      <CommandPalette
+        open={paletteOpen}
+        commands={commands}
+        onClose={() => setPaletteOpen(false)}
       />
 
       {notice && <div className="notice">{notice}</div>}

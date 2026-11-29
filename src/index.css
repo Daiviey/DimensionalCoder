@@ -1376,3 +1376,265 @@ body {
 .code-run-err {
   color: #ffb4b4;
 }
+
+/* ---------- Code editor panel ---------- */
+.app.source-open {
+  grid-template-columns: 320px 1fr minmax(340px, 460px);
+}
+
+.source-hint {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.source-editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: #0b1120;
+  color: var(--text);
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+.source-editor::placeholder {
+  color: #5f6f95;
+}
+
+.source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.source-status {
+  max-height: 34vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.source-status p {
+  margin: 0;
+}
+
+.source-status.ok {
+  color: #8fe3b0;
+}
+
+.source-status.error {
+  color: #ffb4a2;
+}
+
+.source-warnings {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: #ffd77a;
+}
+
+/* ---------- Search and replace ---------- */
+.search-bar.replace-open {
+  flex-wrap: wrap;
+}
+
+.search-tool {
+  padding: 3px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.search-tool:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.search-tool.active {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.search-replace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-top: 6px;
+}
+
+.search-replace .search-input {
+  flex: 1;
+}
+
+.search-case {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* ---------- Command palette ---------- */
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+  background: rgba(4, 8, 18, 0.62);
+}
+
+.cmdk {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 94vw);
+  max-height: 66vh;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(2, 6, 16, 0.6);
+}
+
+.cmdk-input {
+  padding: 13px 15px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  background: #0e1527;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.cmdk-list {
+  overflow: auto;
+  padding: 6px;
+}
+
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cmdk-item.active {
+  background: #1b2a4d;
+}
+
+.cmdk-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cmdk-hint {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.cmdk-keys {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.cmdk-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- History and saved graphs ---------- */
+.history-card {
+  width: min(780px, 94vw);
+  max-height: 82vh;
+  overflow: auto;
+}
+
+.history-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+
+.history-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.history-save .search-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.history-when {
+  font-size: 12.5px;
+}
+
+.history-meta {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.history-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
