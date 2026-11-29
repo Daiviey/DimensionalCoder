@@ -1067,6 +1067,25 @@ body {
   color: #f0a4a4;
 }
 
+.doc-notes {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.doc-notes li::marker {
+  color: rgba(79, 140, 255, 0.9);
+}
+
+.doc-notes li {
+  padding-left: 2px;
+}
+
 /* React Flow tweaks */
 .react-flow__attribution {
   display: none;

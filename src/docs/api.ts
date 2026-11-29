@@ -1,26 +1,31 @@
 import { BUILTIN_SPECS, type EmitCtx } from "../model/builtins";
 import { librariesFor, libraryInstall } from "../model/libraries";
 import { LANGUAGE_FILES, LANGUAGE_LABELS, type LanguageId } from "../model/types";
+import { EXTRA } from "./extra";
+import { ECOSYSTEM } from "./extra/ecosystem";
+import { libraryTeachingNotes } from "./libraryNotes";
+import type { DocEntry } from "./types";
 
-export interface DocEntry {
-  category: string;
-  name: string;
-  /** Native signature or API name for the selected target. */
-  signature: string;
-  summary: string;
-  /** A ready-to-read snippet; may be several lines. */
-  example: string;
-}
+export type { DocEntry } from "./types";
 
 const CATEGORY_ORDER = [
   "Language",
+  "Concepts",
+  "Edge cases",
   "Libraries",
   "Math",
   "Strings",
   "Values",
   "Data Structures",
+  "Logic",
   "I/O",
   "Functions",
+  "Errors",
+  "Concurrency",
+  "Database",
+  "Networking",
+  "Testing",
+  "Tooling",
 ];
 
 /** Used only to render an example call; nothing is recorded. */
@@ -840,10 +845,11 @@ export function docsFor(language: LanguageId): DocEntry[] {
       signature: line,
       summary: install ? `${entry.summary} Install: ${install}` : entry.summary,
       example: entry.examples?.[language] ?? line,
+      notes: libraryTeachingNotes(entry.id, entry.group),
     } satisfies DocEntry;
   });
 
-  const entries = [...CORE[language], ...packages, ...library];
+  const entries = [...CORE[language], ...EXTRA[language], ...ECOSYSTEM[language], ...packages, ...library];
   cache.set(language, entries);
   return entries;
 }

@@ -32,7 +32,7 @@ export function DocsPanel({ open, language, onClose }: Props) {
     return entries.filter((entry) => {
       if (category && entry.category !== category) return false;
       if (!needle) return true;
-      return [entry.name, entry.signature, entry.summary, entry.category]
+      return [entry.name, entry.signature, entry.summary, entry.category, ...(entry.notes ?? [])]
         .join(" ")
         .toLowerCase()
         .includes(needle);
@@ -114,6 +114,13 @@ export function DocsPanel({ open, language, onClose }: Props) {
                 <pre className="doc-example">{entry.example}</pre>
               ) : (
                 <p className="doc-unavailable">Not available in this target.</p>
+              )}
+              {entry.notes && entry.notes.length > 0 && (
+                <ul className="doc-notes">
+                  {entry.notes.map((note, noteIndex) => (
+                    <li key={noteIndex}>{note}</li>
+                  ))}
+                </ul>
               )}
             </article>
           ))}
