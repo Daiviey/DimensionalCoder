@@ -295,7 +295,12 @@ export class LuaGenerator extends BaseGenerator {
       if (!typed) return "return";
       return value ? `${out} = ${value}\n${done} = true\nreturn` : `${done} = true\nreturn`;
     };
-    this.emitBlock(bodyStart, depth + 1, lines, visited, false);
+    // Every branch stops at the Try's After pin: the statement that follows the
+    // Try is also reachable from the last node of each branch, so without this
+    // stop it would be written inside the handler as well as after it.
+    const after = this.execTargets(nodeId, "execOut")[0];
+    const stop = after ? new Set([after]) : undefined;
+    this.emitBlock(bodyStart, depth + 1, lines, visited, false, stop);
     this.returnOverride = outer;
     this.inProtectedCall = wasProtected;
     this.emitLines(lines, depth, "end)");
@@ -304,11 +309,11 @@ export class LuaGenerator extends BaseGenerator {
     if (catchStart) {
       this.emitLines(lines, depth, `if not ${ok} then`);
       this.emitLines(lines, depth + 1, `local ${name} = ${err}`);
-      this.emitBlock(catchStart, depth + 1, lines, visited, false);
+      this.emitBlock(catchStart, depth + 1, lines, visited, false, stop);
       this.emitLines(lines, depth, "end");
     }
     if (finallyStart) {
-      this.emitBlock(finallyStart, depth, lines, visited, false);
+      this.emitBlock(finallyStart, depth, lines, visited, false, stop);
     }
     if (!catchStart) {
       // Nothing caught it, so the error keeps travelling as Python's would.
@@ -339,13 +344,21 @@ export class LuaGenerator extends BaseGenerator {
     if (!this.directives.includes(line)) this.directives.push(line);
   }
 
-  /** Helpers the generated program needs, in the order they are written. */
-  private helperLines(): string[] {
+  /**
+   * Helpers the generated program needs, in the order they are written.
+   *
+   * A helper is written when a node asked for it — and also when the finished
+   * body calls it by name, which is how an imported `dc_sum(x)` or a `Raw Code`
+   * node using a helper still gets its definition instead of a dangling call.
+   */
+  private helperLines(body = ""): string[] {
     const used = this.usedBuiltins;
     const parts: string[] = [];
     const add = (text: string) => parts.push(text);
+    const wants = (name: string, builtin?: string) =>
+      body.includes(`${name}(`) || (builtin ? used.has(builtin) : false);
 
-    if (this.printsValue) {
+    if (this.printsValue || wants("dc_show")) {
       add(`local function dc_show(value)
     if type(value) == "table" then
         local items = {}
@@ -357,20 +370,20 @@ export class LuaGenerator extends BaseGenerator {
     return tostring(value)
 end`);
     }
-    if (used.has("logic.ternary")) {
+    if (wants("dc_choose", "logic.ternary")) {
       add(`local function dc_choose(condition, yes, no)
     if condition then return yes end
     return no
 end`);
     }
-    if (used.has("str.trim")) {
+    if (wants("dc_trim", "str.trim")) {
       add(`local function dc_trim(text)
     local trimmed = string.gsub(text, "^%s+", "")
     trimmed = string.gsub(trimmed, "%s+$", "")
     return trimmed
 end`);
     }
-    if (used.has("str.replace")) {
+    if (wants("dc_replace", "str.replace")) {
       add(`local function dc_replace(text, from, to)
     if from == "" then return text end
     local out, at = "", 1
@@ -383,7 +396,7 @@ end`);
     return out .. string.sub(text, at)
 end`);
     }
-    if (used.has("str.split")) {
+    if (wants("dc_split", "str.split")) {
       add(`local function dc_split(text, separator)
     local items = {}
     if separator == "" then
@@ -403,26 +416,26 @@ end`);
     return items
 end`);
     }
-    if (used.has("str.join")) {
+    if (wants("dc_join", "str.join")) {
       add(`local function dc_join(items, separator)
     return table.concat(items, separator)
 end`);
     }
-    if (used.has("str.repeat")) {
+    if (wants("dc_repeat", "str.repeat")) {
       add(`local function dc_repeat(text, count)
     local out = ""
     for _ = 1, count do out = out .. text end
     return out
 end`);
     }
-    if (used.has("list.sum")) {
+    if (wants("dc_sum", "list.sum")) {
       add(`local function dc_sum(list)
     local total = 0
     for _, value in ipairs(list) do total = total + value end
     return total
 end`);
     }
-    if (used.has("list.indexOf") || used.has("list.contains")) {
+    if (wants("dc_index", "list.indexOf") || used.has("list.contains")) {
       add(`local function dc_index(list, value)
     for i = 1, #list do
         if list[i] == value then return i - 1 end
@@ -430,7 +443,7 @@ end`);
     return -1
 end`);
     }
-    if (used.has("list.append")) {
+    if (wants("dc_append", "list.append")) {
       add(`local function dc_append(list, value)
     local out = {}
     for i = 1, #list do out[i] = list[i] end
@@ -438,7 +451,7 @@ end`);
     return out
 end`);
     }
-    if (used.has("list.sort")) {
+    if (wants("dc_sort", "list.sort")) {
       add(`local function dc_sort(list)
     local out = {}
     for i = 1, #list do out[i] = list[i] end
@@ -446,35 +459,35 @@ end`);
     return out
 end`);
     }
-    if (used.has("list.reverse")) {
+    if (wants("dc_reverse", "list.reverse")) {
       add(`local function dc_reverse(list)
     local out = {}
     for i = #list, 1, -1 do out[#out + 1] = list[i] end
     return out
 end`);
     }
-    if (used.has("list.slice")) {
+    if (wants("dc_slice", "list.slice")) {
       add(`local function dc_slice(list, from, to)
     local out = {}
     for i = from, to - 1 do out[#out + 1] = list[i + 1] end
     return out
 end`);
     }
-    if (used.has("list.sliceFrom")) {
+    if (wants("dc_slice_from", "list.sliceFrom")) {
       add(`local function dc_slice_from(list, from)
     local out = {}
     for i = from + 1, #list do out[#out + 1] = list[i] end
     return out
 end`);
     }
-    if (used.has("list.sliceTo")) {
+    if (wants("dc_slice_to", "list.sliceTo")) {
       add(`local function dc_slice_to(list, to)
     local out = {}
     for i = 1, to do out[#out + 1] = list[i] end
     return out
 end`);
     }
-    if (used.has("list.concat")) {
+    if (wants("dc_concat", "list.concat")) {
       add(`local function dc_concat(first, second)
     local out = {}
     for i = 1, #first do out[#out + 1] = first[i] end
@@ -482,7 +495,7 @@ end`);
     return out
 end`);
     }
-    if (this.usesDivision()) {
+    if (this.usesDivision() || wants("dc_div")) {
       add(`local function dc_div(a, b)
     if b == 0 then error("division by zero") end
     return a / b
@@ -501,7 +514,7 @@ end`);
   }
 
   protected wrap(mainLines: string[], funcLines: string[]): string {
-    const helpers = this.helperLines();
+    const helpers = this.helperLines([...funcLines, ...mainLines].join("\n"));
     const lines = ["-- Generated by DimensionalCoder."];
     if (this.directives.length) lines.push("", ...this.directives);
     if (helpers.length) lines.push("", ...helpers.flatMap((text) => [text, ""]));

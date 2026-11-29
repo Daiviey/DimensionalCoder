@@ -376,12 +376,6 @@ function Studio() {
         showNotice(`Opened ${name} — ${doc.nodes.length} nodes.`);
       } else {
         const target = detectLanguage(name, text) ?? language;
-        if (target === "asm") {
-          showNotice(
-            "Assembly source cannot be rebuilt as a graph — open a Python, C++, C#, Go, Rust, Java or SQL file.",
-          );
-          return;
-        }
         const imported = await graphFromSource(text, target);
         if (!imported.nodes.length) {
           showNotice(imported.warnings[0] ?? "Nothing recognisable was found in that file.");

@@ -10,12 +10,13 @@ It is a two-way tool:
   JavaScript (Node ES modules), TypeScript, PHP 8, Ruby 3, Dart 3, Swift 5, PowerShell 7, Bash 5,
   Free Pascal, C11, Cilk, Zig, Lisp, Lua 5.3+, Perl 5, PostgreSQL PL/pgSQL, HLSL (pixel shader), ILE RPG
   (free-form), Lean 4, Julia 1.x, CSS and Linux x86-64 assembly.
-- **Code → graph.** Open a real Python, C++, C#, Go, Rust, Java or PostgreSQL PL/pgSQL file and
-  DimensionalCoder rebuilds it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
+- **Code → graph.** Open a real source file in any of the twenty-eight targets and DimensionalCoder
+  rebuilds it as nodes — statements, expressions, functions, loops, try/except, dictionary writes, tuple
   unpacking and library calls included. Anything the canvas cannot model is kept in an editable
-  **Raw Code** node, never silently dropped. JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell,
-  Bash, Pascal, C, Cilk, HLSL, RPG, Lean, Julia and CSS are output-only for now: they generate code but have no
-  importer.
+  **Raw Code** node, never silently dropped, so the file still regenerates and still runs. Fidelity
+  varies: Lua, Perl, Julia and Pascal round-trip their own tour **byte for byte**, the C-like targets
+  rebuild most statements and links, and targets with no statement model (Assembly, HLSL, RPG, Lean,
+  CSS) keep the file as Raw Code without pins. `npm run check:import` measures that gap for every target.
 
 ---
 
@@ -43,9 +44,9 @@ It is a two-way tool:
 |---|---|
 | **One graph, twenty-eight targets** | Switch the Target dropdown and every node is re-emitted in that language. Node availability follows the target: a node the language cannot express is hidden from the palette and reported if it is already on the canvas. |
 | **Real compilers, not templates** | Every generator is hand-written against the target's own runtime rules — `std::vector<int>` and helpers for C++, `List<long>` and `studioMap` for Java, `HashMap<String, String>` for Rust, `jsonb` for SQL, syscall-only assembly. The generated programs are compiled and run during development. |
-| **Faithful importer** | Python is parsed by CPython itself (`ast` + `tokenize`); C-family languages by a token parser that understands declarations, loops, `try`/`catch`, `throw`/`panic` and template types. |
+| **Faithful importer** | Python is parsed by CPython itself (`ast` + `tokenize`); Lua, Perl, Julia and Pascal by their own statement grammars, which understand `end`-closed blocks, sigils and `sub` bodies; C-family and other brace languages by a token parser that understands declarations, loops, `try`/`catch`, `throw`/`panic` and template types. `npm run check:import` generates each target's tour, imports it and regenerates it: four targets are byte-identical, 59.8% of lines survive on average, and the report names the lines that did not. |
 | **Runs your program** | The **Run** button in the code panel writes the program to a temporary folder, invokes the real toolchain, and shows exit code, stdout and stderr. |
-| **Type code in** | The **Code** panel is an editor for the selected target: type or paste a program and press **Refresh graph** to rebuild the canvas from it. It uses the same importer as **Open**, keeps a separate draft for every target, and says so when a target (Lua, Perl, Assembly) is output-only. |
+| **Type code in** | The **Code** panel is an editor for the selected target: type or paste a program and press **Refresh graph** to rebuild the canvas from it. It uses the same importer as **Open**, keeps a separate draft for every target, and reports every construct it could only keep as a Raw Code node. |
 | **Nothing lost** | A version is recorded a couple of seconds after every change: **History** restores any of the last 40, and saves named graphs on this computer. No file dialog needed. |
 | **Problems panel** | Structural checks (missing Start, unreachable nodes, duplicate declarations, value loops), the generator's per-target warnings, and a **Check syntax** action that compiles or parses the generated target — no run. Graph diagnostics link back to their node. |
 | **Self-documenting** | The **API Docs** panel is generated from the same tables the palette and generators use, so it always matches the code you get. Every node's tooltip ends with the code it writes, in the target you have selected. The **Import** node also has a library catalog: every entry is selectable, the target's own import line is written when it has one, and entries this target cannot import are marked in the picker. Standard libraries plus common packages such as NumPy, pandas, YAML, CSV, Pillow, SQLAlchemy, Flask, fmt, Newtonsoft.Json, Gin, Serde, Jackson, GoogleTest, Cobra, Axum, Gson, LuaSocket, DBI and pgvector, plus audio, MIDI and keyboard input, Bluetooth LE, serial and GPIO hardware, kernel and system calls, binary data and bit flags, statistics, calculus, FFTs, units and 2D/3D physics. External packages are flagged in **Problems** with the install command, including when a qualified call such as `np.mean` or `fmt::format` uses the package without an Import node. |
@@ -203,10 +204,10 @@ type the program yourself and press **Refresh graph** (or `Ctrl+Enter`). The sam
 runs, the canvas is replaced with the graph it describes, and the panel reports the statement and node
 counts plus every construct that became a Raw Code node. **Use graph's code** fills the editor with
 the current graph's output; each target keeps its own draft, so switching Target does not throw away
-your Python while you look at Go. Python, C++, C#, Go, Rust, Java and SQL can be rebuilt; every other
-target — JavaScript, TypeScript, PHP, Ruby, Dart, Swift, PowerShell, Bash, Pascal, C, Cilk, Zig, Lisp,
-Lua, Perl, HLSL, RPG, Lean, Julia, CSS and Assembly — is output-only, and the panel says so instead of
-failing.
+your Python while you look at Go. Every target's text can be rebuilt; fidelity differs. Lua, Perl, Julia
+and Pascal return byte for byte, Python and the brace languages rebuild most pins, and Assembly, HLSL,
+RPG, Lean and CSS keep the text as Raw Code because their constructs have no nodes — the panel reports
+which, instead of failing.
 
 **History.** Autosave writes a snapshot into a local version list shortly after every change. The
 panel lists the newest 40 with their time, target and node count: **Restore** replaces the canvas with
@@ -324,14 +325,11 @@ that stands between an untrusted graph or imported file and your account.
 | Extension | Parser |
 |---|---|
 | `.py` | CPython `ast` (exact grammar, comments preserved). Falls back to the built-in indentation parser if Python is not installed. |
-| `.cpp` `.cc` `.cxx` `.hpp` `.h` `.cs` `.go` `.rs` `.java` | Built-in token parser with per-language handling for declarations, `try`/`catch`, `throw`/`panic!`, ranges, `do…while`, switch, templates. |
+| `.lua` `.pl` `.pm` `.jl` `.pas` `.pp` | Dedicated statement grammars in `src/import/blocks.ts` (`parseLua`, `parsePerl`, `parseJulia`, `parsePascal`). They split one line into several statements at bracket depth zero, read `if`/`elseif`/`end`, `begin`/`end`, `sub … { … }` and `try`/`catch`, and skip the `dc_*`/`studio_*` runtime helpers. These four round-trip their own tour byte for byte. |
 | `.sql` | PL/pgSQL parser: `DO` blocks, functions, declarations, control flow and exception handlers. Plain `SELECT`/DDL statements are kept as Raw Code and written before the block. |
-| `.lua` `.pl` | Not importable — Lua and Perl are output targets only. |
-| `.js` `.mjs` `.ts` `.php` `.css` | Not importable — the web targets generate code only. Paste the file into a new graph by hand, or start from its language tour. |
-| `.rb` `.dart` `.ps1` `.sh` | Not importable — Ruby, Dart, PowerShell and Bash generate code only. |
-| `.s` | Not importable — assembly is generated output only. |
-| `.hlsl` | Not importable — HLSL is generated output only. |
-| `.swift` `.pas` `.c` `.zig` `.lisp` `.jl` `.rpgle` | Not importable — these targets generate code only. (`.h` is handled by the C-family parser, but a `.c` file is not imported.) |
+| `.cpp` `.cc` `.cxx` `.hpp` `.h` `.cs` `.go` `.rs` `.java` | Built-in token parser with per-language handling for declarations, `try`/`catch`, `throw`/`panic!`, ranges, `do…while`, switch, templates. |
+| `.js` `.mjs` `.ts` `.php` `.rb` `.dart` `.ps1` `.sh` `.c` `.zig` `.lisp` `.lsp` `.swift` `.hlsl` `.css` `.rpgle` `.lean` | The same token parser, or the language's own block structure where it differs. Fidelity varies; anything without a pin stays in a Raw Code node. |
+| `.s` `.asm` | No structural importer: the file arrives as one Raw Code node, editable and regenerable, with no pins. |
 
 After an import a report lists every statement that was mapped and every warning, in plain language.
 See [docs/importing.md](docs/importing.md) for the construct-by-construct mapping and the known limits.
@@ -386,6 +384,7 @@ DimensionalCoder/
 │   ├── codegen-test.ts     Emits a set of graphs for every target (verification harness)
 │   ├── import-test.ts      Imports source files and regenerates code (round-trip harness)
 │   ├── check-libraries.ts  Catalog contract check: imports, install commands and call hints
+│   ├── check-import.ts     Generate→import→generate round trip and lines-kept report per target
 │   ├── check-presets.ts    Every sample generates cleanly; every tour imports its full catalog
 │   ├── check-generated.ts  Entry points, helper definitions and one tour per target
 │   ├── check-rpg-rules.ts  Exercises all 28 RPG review rules
@@ -398,7 +397,8 @@ DimensionalCoder/
 │   │                        catalog, store, presets, tours, reference examples, arrange, search,
 │   │                        tooltip snippets, simulation, save/load, validation, change fingerprint,
 │   │                        local history and saved graphs
-│   ├── import/             Tokenizer + CPython importers, AST→graph builder, loop lowering
+│   ├── import/             Tokenizer, CPython and Lua/Perl/Julia/Pascal importers, statement blocks,
+│   │                        AST→graph builder, loop lowering
 │   ├── codegen/            Base generator plus python, clike (C++/C#/Go/Rust/Java), web
 │   │                        (JavaScript/TypeScript), php, ruby, dart, powershell, bash, swift,
 │   │                        pascal, c (C and Cilk), zig, lisp, css, lua, perl, sql, hlsl, rpg,
@@ -451,6 +451,7 @@ npm run docs:nodes
 | `npm run build:exe` | Build and package `release/DimensionalCoder.exe` (portable, Windows). |
 | `npm run docs:nodes` | Regenerate `docs/nodes.md`. |
 | `npm run check:libraries` | Validate the library catalog: unique ids, import lines, install commands and call hints. |
+| `npm run check:import` | Report import fidelity: for each target, generate its tour, import the text back, regenerate and print byte-identical / lines kept. `--only <target>` measures one, `--detail <target>` shows the lines that did not survive. |
 | `npm run check:presets` | Every sample generates without warnings, and every tour imports every library its target has. |
 | `npm run check:generated` | Every preset/target program is non-empty, has its target's entry point, defines every `studio*` helper it calls, and each target owns exactly one tour. |
 | `npm run check:rpg-rules` | Run the 28-rule RPG review over every generated member and require each rule to still fire on a sample that breaks it. |

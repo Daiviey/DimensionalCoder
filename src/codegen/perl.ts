@@ -165,6 +165,21 @@ export class PerlGenerator extends BaseGenerator {
     }
     return `print(${value}, "\\n");`;
   }
+  /**
+   * A raw line that declares an array still says what the name will hold, so a
+   * later `$items` becomes `@items` the way the source wrote it. Without this,
+   * the one declaration the importer could not model would make every use of
+   * that name read as a scalar.
+   */
+  protected stmtRaw(text: string): string {
+    for (const match of text.matchAll(/my\s+([@$%])([A-Za-z_]\w*)\s*=/g)) {
+      if (match[1] === "@" && !this.varTypes.has(match[2])) {
+        this.varTypes.set(match[2], "list");
+      }
+    }
+    return text;
+  }
+
   protected stmtComment(text: string): string {
     return text
       .split("\n")
@@ -297,12 +312,16 @@ export class PerlGenerator extends BaseGenerator {
   }
 
   /** Helpers the generated program needs, in the order they are written. */
-  private helperLines(): string[] {
+  private helperLines(body = ""): string[] {
     const used = this.usedBuiltins;
     const parts: string[] = [];
     const add = (text: string) => parts.push(text);
+    // A helper is written when a node asked for it, and when the finished body
+    // calls it — so an imported `dc_sum($x)` still gets its definition.
+    const wants = (name: string, builtin?: string) =>
+      body.includes(`${name}(`) || (builtin ? used.has(builtin) : false);
 
-    if (this.printsValue) {
+    if (this.printsValue || wants("dc_show")) {
       add(`sub dc_show {
     my ($value) = @_;
     if (ref $value eq "ARRAY") {
@@ -316,7 +335,7 @@ export class PerlGenerator extends BaseGenerator {
     return "'" . $value . "'";
 }`);
     }
-    if (used.has("str.trim")) {
+    if (wants("dc_trim", "str.trim")) {
       add(`sub dc_trim {
     my ($text) = @_;
     $text =~ s/^\\s+//;
@@ -324,7 +343,7 @@ export class PerlGenerator extends BaseGenerator {
     return $text;
 }`);
     }
-    if (used.has("str.replace")) {
+    if (wants("dc_replace", "str.replace")) {
       add(`sub dc_replace {
     my ($text, $from, $to) = @_;
     return $text if $from eq "";
@@ -332,7 +351,7 @@ export class PerlGenerator extends BaseGenerator {
     return $text;
 }`);
     }
-    if (used.has("str.split")) {
+    if (wants("dc_split", "str.split")) {
       // A Perl list is a list, not an array reference, so the helper returns one
       // in list context; the quoted separator is interpolated before \\Q runs.
       add(`sub dc_split {
@@ -341,7 +360,7 @@ export class PerlGenerator extends BaseGenerator {
     return split(/\\Q$sep\\E/, $text);
 }`);
     }
-    if (used.has("io.readline") || used.has("io.readNumber")) {
+    if (wants("dc_read_line", "io.readline") || used.has("io.readNumber")) {
       add(`sub dc_read_line {
     my ($line) = <STDIN>;
     return "" unless defined $line;
@@ -349,7 +368,7 @@ export class PerlGenerator extends BaseGenerator {
     return $line;
 }`);
     }
-    if (used.has("list.sum")) {
+    if (wants("dc_sum", "list.sum")) {
       add(`sub dc_sum {
     my ($items) = @_;
     my $total = 0;
@@ -357,7 +376,7 @@ export class PerlGenerator extends BaseGenerator {
     return $total;
 }`);
     }
-    if (used.has("list.indexOf") || used.has("list.contains")) {
+    if (wants("dc_index", "list.indexOf") || used.has("list.contains")) {
       add(`sub dc_same {
     my ($a, $b) = @_;
     return 0 unless defined $a && defined $b;
@@ -375,13 +394,13 @@ sub dc_index {
     return -1;
 }`);
     }
-    if (used.has("list.sliceFrom")) {
+    if (wants("dc_slice_from", "list.sliceFrom")) {
       add(`sub dc_slice_from {
     my ($items, $from) = @_;
     return [ @$items[$from .. $#$items] ];
 }`);
     }
-    if (used.has("list.sliceTo")) {
+    if (wants("dc_slice_to", "list.sliceTo")) {
       add(`sub dc_slice_to {
     my ($items, $to) = @_;
     return [] if $to < 1;
@@ -392,7 +411,7 @@ sub dc_index {
   }
 
   protected wrap(mainLines: string[], funcLines: string[]): string {
-    const helpers = this.helperLines();
+    const helpers = this.helperLines([...funcLines, ...mainLines].join("\n"));
     const lines = ["#!/usr/bin/perl", "use strict;", "use warnings;"];
     if (this.directives.length) lines.push("", ...this.directives);
     if (this.imports.size) {

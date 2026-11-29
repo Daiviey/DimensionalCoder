@@ -269,8 +269,10 @@ export class CLikeGenerator extends BaseGenerator {
   protected stmtRaw(text: string) {
     // The importer keeps the tokens of a statement it cannot translate, without
     // the `;`; C-like targets need the terminator or the program will not build.
+    // A target that writes no terminators (Julia) gets the line as it came in.
     const body = text.trim();
-    if (!body || /[;{}]$/.test(body) || /^(#|\/\/|\/\*)/.test(body)) return text;
+    if (!body || !this.cfg.semi) return text;
+    if (/[;{}]$/.test(body) || /^(#|\/\/|\/\*)/.test(body)) return text;
     return `${text};`;
   }
   protected litNull() {

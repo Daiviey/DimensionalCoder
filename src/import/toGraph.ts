@@ -323,8 +323,10 @@ class Builder {
     }
 
     // `string.Join(sep, list)` only exists to print a list; DimensionalCoder prints
-    // lists natively, so the separator is dropped.
-    if (name === "join" && e.args.length === 2) {
+    // lists natively, so the separator is dropped. A bare `join(sep, list)` is a
+    // real string operation in Perl and Julia, so only the qualified name is
+    // rewritten.
+    if (name === "join" && e.fn !== "join" && e.args.length === 2) {
       this.warnings.push(`${e.fn}(…) was imported as a plain list print; the separator was dropped.`);
       return this.expr(e.args[1], x, y, depth + 1);
     }
@@ -404,7 +406,9 @@ class Builder {
 
   private comment(text: string, x: number) {
     this.comments += 1;
-    return this.add("flow.comment", x, this.row(x), { text: text.slice(0, 220) });
+    // The whole comment, not a prefix: a comment is source the graph keeps, and
+    // cutting it would make the regenerated file differ from the one imported.
+    return this.add("flow.comment", x, this.row(x), { text });
   }
 
   flow(stmts: Stmt[], x: number, tails: Out[]): Out[] {

@@ -83,6 +83,29 @@ const STUDIO_CALLS: Record<string, string> = {
   studioreverse: "list.reverse",
   sum: "list.sum",
   studiosum: "list.sum",
+  // `repeat(text, n)` is how Julia spells the Repeat Text node, so the call
+  // comes back as the node that writes it. `mod(a, b)` is handled by the Julia
+  // parser, because Modulo is a binary node (`math.mod`) rather than a `fn.*`
+  // built-in and this table only names built-ins.
+  repeat: "str.repeat",
+  // The runtime helpers Lua and Perl write (`dc_sum`, `dc_split`) are the
+  // targets' own spelling of these nodes. Reading them as the node makes the
+  // emitter write the helper — brackets, sigils and all — exactly as it was.
+  dcsum: "list.sum",
+  dcsort: "list.sort",
+  dcreverse: "list.reverse",
+  dcindex: "list.indexOf",
+  dcappend: "list.append",
+  dcconcat: "list.concat",
+  dcslice: "list.slice",
+  dcjoin: "str.join",
+  // `join(list, sep)` is Julia's order, which is the node's order too; Perl's
+  // `join(sep, list)` is the reverse and stays a plain call.
+  studiojoin: "str.join",
+  dcsplit: "str.split",
+  dctrim: "str.trim",
+  dcreplace: "str.replace",
+  dcrepeat: "str.repeat",
   // Operators the importers emit as built-in calls: floor division, matrix
   // multiplication and the bitwise family.
   mathfloordiv: "math.floorDiv",

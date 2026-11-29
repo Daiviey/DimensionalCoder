@@ -18,7 +18,36 @@ interface Props {
 }
 
 /** Targets the importer can rebuild a graph from. */
-const IMPORTABLE: LanguageId[] = ["python", "cpp", "csharp", "go", "rust", "java", "sql"];
+const IMPORTABLE: LanguageId[] = [
+  "python",
+  "cpp",
+  "csharp",
+  "go",
+  "rust",
+  "java",
+  "javascript",
+  "typescript",
+  "php",
+  "ruby",
+  "dart",
+  "powershell",
+  "bash",
+  "swift",
+  "pascal",
+  "c",
+  "cilk",
+  "zig",
+  "lisp",
+  "lua",
+  "perl",
+  "sql",
+  "hlsl",
+  "css",
+  "rpg",
+  "lean",
+  "julia",
+  "asm",
+];
 
 const canImport = (language: LanguageId) => IMPORTABLE.includes(language);
 

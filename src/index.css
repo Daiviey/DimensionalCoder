@@ -1010,6 +1010,47 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 }
 
+.docs-overview {
+  grid-column: 1 / -1;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.docs-overview-tagline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.docs-overview-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.docs-overview-facts strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.docs-overview-facts span {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .doc-entry {
   background: var(--bg-panel-2);
   border: 1px solid var(--border);

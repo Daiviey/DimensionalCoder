@@ -1,6 +1,7 @@
 import type { LanguageId } from "../model/types";
 import { hasContinue, lowerCountedLoop, lowerListLoop } from "./lower";
 import { resolveStudioCall } from "./ops";
+import { parseJulia, parseLua, parsePascal, parsePerl } from "./blocks";
 import { parsePythonWithAst } from "./pythonAst";
 import { parseSql } from "./sql";
 
@@ -2426,6 +2427,29 @@ export function detectLanguage(fileName: string, text: string): LanguageId | nul
     rs: "rust",
     java: "java",
     sql: "sql",
+    js: "javascript",
+    mjs: "javascript",
+    ts: "typescript",
+    php: "php",
+    rb: "ruby",
+    dart: "dart",
+    ps1: "powershell",
+    sh: "bash",
+    c: "c",
+    zig: "zig",
+    lisp: "lisp",
+    lsp: "lisp",
+    swift: "swift",
+    hlsl: "hlsl",
+    css: "css",
+    rpgle: "rpg",
+    lean: "lean",
+    lua: "lua",
+    pl: "perl",
+    pm: "perl",
+    jl: "julia",
+    pas: "pascal",
+    pp: "pascal",
     s: "asm",
     asm: "asm",
   };
@@ -2433,6 +2457,10 @@ export function detectLanguage(fileName: string, text: string): LanguageId | nul
   if (/^\s*import java\.|System\.out\.println|public\s+class\s+\w+/m.test(text)) return "java";
   if (/^\s*(SELECT|INSERT INTO|DO \$\$|CREATE (TABLE|FUNCTION|OR REPLACE))/im.test(text)) return "sql";
   if (/^\s*(def |import |from |print\()/m.test(text)) return "python";
+  if (/^\s*(local function|function\s+\w+\s*\()/m.test(text) && /\bend\b/.test(text)) return "lua";
+  if (/\bsub\s+\w+\s*\{|^\s*use\s+strict;/m.test(text)) return "perl";
+  if (/^\s*(program|unit)\s+\w+;/im.test(text) && /\bbegin\b/i.test(text)) return "pascal";
+  if (/^\s*function\s+\w+\s*\(.*\)\s*$/m.test(text) && /\bend\b/.test(text)) return "julia";
   if (/package main|\bfmt\./.test(text)) return "go";
   if (/fn main|println!|let mut/.test(text)) return "rust";
   if (/Console\.WriteLine|using System/.test(text)) return "csharp";
@@ -2444,17 +2472,24 @@ export function parseSource(text: string, language: LanguageId): SourceParse {
   if (language === "python") {
     return parsePython(text);
   }
-  if (language === "asm") {
+  if (language === "asm" && !/^\s*[A-Za-z_][\w.]*:/m.test(text)) {
     return {
-      statements: [],
+      statements: [{ k: "raw", text, line: 1 }],
       warnings: [
-        "Assembly source cannot be turned back into a graph; open a Python, C++, C#, Go, Rust or Java file.",
+        "Assembly has no structural importer: the file arrived as one Raw Code node, so it can still be edited and regenerated, but no pins were rebuilt.",
       ],
+      engine: "raw fallback",
     };
   }
   if (language === "sql") {
     return parseSql(text);
   }
+  // Targets whose blocks end with a keyword (or that carry sigils) have their
+  // own statement grammar; the C-like tokenizer cannot see where they close.
+  if (language === "lua") return parseLua(text);
+  if (language === "pascal") return parsePascal(text);
+  if (language === "julia") return parseJulia(text);
+  if (language === "perl") return parsePerl(text);
   return parseCLike(text);
 }
 

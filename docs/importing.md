@@ -9,8 +9,22 @@ each construct maps, and exactly what still arrives as a Raw Code node.
   canvas in the browser build.
 - `detectLanguage(name, text)` picks the language from the extension first, then from content
   (`def `, `fn `, `public class`, `package main`, `#include`, `using System`, …).
-- `.s` is refused: assembly is generated output, not importable input. `.sql` is
-  imported by the PL/pgSQL parser described below.
+- Every target is importable, but not every one rebuilds pins. `check:import` reports what each target's
+  own generated tour turns back into: C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Dart, Swift,
+  C, Cilk, Zig, Lua, Bash, Pascal, Perl, Julia and SQL rebuild statements, links and print nodes; Ruby,
+  Lisp, Lean, RPG and HLSL arrive mostly as source nodes because their statement shape has no pins yet;
+  assembly arrives as one Raw Code node, since registers and jumps have no pins at all.
+- `npm run check:import` measures the gap instead of guessing at it: for every target it generates the
+  tour, imports that text and generates again, then prints byte-identical / lines-kept per target. Lua,
+  Perl, Julia and Pascal now round-trip byte for byte, and 59.8% of lines survive on average across the
+  28 targets — Ruby 99.4%, assembly 93.6%, Python 92.8%, C++ 79.2%, Go 59.8%, Java 27.2%, CSS 4.9%.
+  `--only <target>` measures one target, and `--detail <target>` (or `--detail` alone) prints the lines
+  that did not survive, marking a difference that is only indentation. Closing the rest is the work this
+  report exists to drive.
+- A construct the importer cannot model is kept as a `Raw Code` statement with its original text, so it
+  still round-trips and still runs; it simply has no pins. `--detail` is how you find it: the first line
+  that differs is almost always the first construct with no node.
+- `.sql` is imported by the PL/pgSQL parser described below.
 
 After a successful import you get a report: the parser used, statement/node/link counts, and a
 warning for every construct that was not fully modelled. The same warnings appear in the Problems
@@ -64,6 +78,33 @@ What comes back unchanged:
 - A Java or C# file that already declares its own type is written as it stands, not wrapped in
   another class; the runtime helpers that would have lived inside that wrapper get a small
   `StudioRuntime` class of their own.
+
+### Lua, Pascal, Julia, Perl — the target's own statement grammar
+
+`parseLua`, `parsePascal`, `parseJulia` and `parsePerl` in `src/import/blocks.ts` read these four
+languages directly instead of routing them through the C-like tokenizer. They have to: Lua closes a
+block with `end` and has no braces at all, so the C-like parser never finished the first `function` and
+swallowed every later statement into its body — 303 generated lines came back as 74. Pascal and Julia
+also close with `end`, and Perl's `sub name {` has no parameter list in parentheses.
+
+Each of the four:
+
+- splits one physical line into the statements it holds, so `for i = 1, #list do out[i] = list[i] end`
+  is three statements and not one. The split only happens at bracket depth zero and outside strings,
+  so `items[end]` and `"then"` are left alone;
+- reads the block shape itself: `if / elseif / else / end`, `begin / end`, `sub { … }`, `try / catch`;
+  plus the scaffolding a generator writes for `continue` (Lua's `do … end` inside a loop with a
+  `::continue::` label) and for a Try (Lua's `pcall(function() … end)`, Perl's `eval { … }` with the
+  `if ($@)` handler that follows it);
+- turns expressions back into the nodes that wrote them: `~=`, `..`, `#x` and `table[(i) + 1]` in Lua,
+  `:=` and `<>` in Pascal, `&&` and `in(value, list)` in Julia, sigils and `eq` in Perl;
+- skips the runtime helpers (`dc_*`, `studio_*`, `Studio*`) together with their bodies, because a
+  helper is written again whenever the finished program calls it — the parser does not need to keep the
+  definition for the program to work;
+- keeps whatever it cannot model as one `raw` statement with its original text at its original depth.
+
+Reading a comment in the header as an import keeps the comment above the code it introduces instead of
+carrying it into the middle of the program, and a comment inside the import block stays in the header.
 
 ### SQL — PostgreSQL PL/pgSQL
 

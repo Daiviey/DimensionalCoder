@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { categoriesFor, docsFor } from "../docs/api";
+import { LANGUAGE_OVERVIEWS } from "../docs/overview";
 import { LANGUAGE_LABELS, type LanguageId } from "../model/types";
 
 interface Props {
@@ -26,6 +27,7 @@ export function DocsPanel({ open, language, onClose }: Props) {
 
   const entries = useMemo(() => (open ? docsFor(active) : []), [open, active]);
   const categories = useMemo(() => (open ? categoriesFor(active) : []), [open, active]);
+  const overview = LANGUAGE_OVERVIEWS[active];
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -99,6 +101,25 @@ export function DocsPanel({ open, language, onClose }: Props) {
         </div>
 
         <div className="docs-body">
+          {!query.trim() && category === null && (
+            <section className="docs-overview">
+              <header className="doc-head">
+                <h3>{LANGUAGE_LABELS[active]}</h3>
+                <span className="doc-category">Overview</span>
+              </header>
+              <p className="docs-overview-tagline">{overview.tagline}</p>
+              <ul className="docs-overview-facts">
+                <li>
+                  <strong>Used for</strong>
+                  <span>{overview.use}</span>
+                </li>
+                <li>
+                  <strong>In this target</strong>
+                  <span>{overview.target}</span>
+                </li>
+              </ul>
+            </section>
+          )}
           {filtered.length === 0 && (
             <p className="palette-empty">Nothing matches “{query}” in this section.</p>
           )}

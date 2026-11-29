@@ -22,6 +22,7 @@
     "check:coverage": "tsx scripts/check-coverage.ts",
     "check:programs": "tsx scripts/check-programs.ts",
     "check:toolchains": "tsx scripts/check-toolchains.ts",
+    "check:import": "tsx scripts/check-import.ts",
     "check:rpg-rules": "tsx scripts/check-rpg-rules.ts"
   },
   "dependencies": {

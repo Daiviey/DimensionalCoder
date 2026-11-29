@@ -158,6 +158,10 @@ export const makePascal = (nodes: BlueprintNode[], edges: BlueprintEdge[]) => {
       if (!declarations.has(name)) declarations.set(name, pascalType(type));
       return `${name} := ${value};`;
     },
+    // Pascal assigns with `:=`; a plain `=` is a comparison there.
+    stmtAssign: (name, value) => `${name} := ${value};`,
+    setItem: (container, index, value) => `${container}[${index}] := ${value};`,
+    setProp: (object, name, value) => `${object}.${name} := ${value};`,
     // Any numeric value (including a function's result, whose static type is
     // often just `any`) goes through StudioNum so it never prints in Pascal's
     // scientific form.
