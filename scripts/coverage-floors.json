@@ -4,8 +4,8 @@
   "targets": {
     "python": {
       "blocks": 22,
-      "builtins": 61,
-      "nodes": 111,
+      "builtins": 63,
+      "nodes": 113,
       "libs": 49,
       "tour": 362,
       "examples": 6
@@ -20,16 +20,16 @@
     },
     "csharp": {
       "blocks": 22,
-      "builtins": 57,
-      "nodes": 107,
+      "builtins": 58,
+      "nodes": 108,
       "libs": 47,
       "tour": 358,
       "examples": 7
     },
     "go": {
       "blocks": 22,
-      "builtins": 57,
-      "nodes": 105,
+      "builtins": 59,
+      "nodes": 107,
       "libs": 47,
       "tour": 357,
       "examples": 6
@@ -52,48 +52,48 @@
     },
     "javascript": {
       "blocks": 22,
-      "builtins": 60,
-      "nodes": 110,
+      "builtins": 62,
+      "nodes": 112,
       "libs": 30,
       "tour": 319,
       "examples": 7
     },
     "typescript": {
       "blocks": 22,
-      "builtins": 60,
-      "nodes": 110,
+      "builtins": 62,
+      "nodes": 112,
       "libs": 30,
       "tour": 319,
       "examples": 7
     },
     "php": {
       "blocks": 22,
-      "builtins": 57,
-      "nodes": 106,
+      "builtins": 59,
+      "nodes": 108,
       "libs": 15,
       "tour": 284,
       "examples": 6
     },
     "ruby": {
       "blocks": 22,
-      "builtins": 60,
-      "nodes": 109,
+      "builtins": 62,
+      "nodes": 111,
       "libs": 12,
       "tour": 278,
       "examples": 6
     },
     "dart": {
       "blocks": 22,
-      "builtins": 57,
-      "nodes": 106,
+      "builtins": 59,
+      "nodes": 108,
       "libs": 10,
       "tour": 274,
       "examples": 6
     },
     "powershell": {
       "blocks": 22,
-      "builtins": 59,
-      "nodes": 109,
+      "builtins": 61,
+      "nodes": 111,
       "libs": 8,
       "tour": 269,
       "examples": 7
@@ -108,8 +108,8 @@
     },
     "swift": {
       "blocks": 22,
-      "builtins": 57,
-      "nodes": 106,
+      "builtins": 59,
+      "nodes": 108,
       "libs": 4,
       "tour": 258,
       "examples": 6
@@ -172,8 +172,8 @@
     },
     "sql": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 95,
+      "builtins": 50,
+      "nodes": 97,
       "libs": 4,
       "tour": 236,
       "examples": 0

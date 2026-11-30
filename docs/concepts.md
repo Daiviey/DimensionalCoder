@@ -2,7 +2,7 @@
 
 Every node in the catalogue belongs to a software-engineering concept, and every concept either names the nodes that model it or records why it has no node. `npm run check:concepts` enforces both directions and fails the build when a node is added without a concept or a concept loses its last node. Regenerate this page with `npm run check:concepts -- --write`.
 
-**103 concepts across 18 realms**: 67 modelled with nodes, 36 recorded as not modelled. 112 nodes in the catalogue.
+**104 concepts across 18 realms**: 68 modelled with nodes, 36 recorded as not modelled. 114 nodes in the catalogue.
 
 A node is offered only in the targets that can express it, and a recorded gap means source that needs the concept stays as a Raw Code node rather than being desugared. `npm run check:coverage` prints the per-target matrix; `npm run check:import` reports what the importer does with such source.
 
@@ -166,7 +166,8 @@ A node is offered only in the targets that can express it, and a recorded gap me
 |---|---|---|
 | HTTP clients and servers | — | Requests and servers are library calls: an Import plus a Method Call reaches them, but no node names a request. |
 | Sockets, DNS and websockets | — | No socket or protocol node. |
-| JSON, CSV, XML and YAML | — | No parse or serialize node: Import the library and call it, or keep the code as Raw Code. This is the largest remaining everyday gap. |
+| JSON serialization and parsing | `fn.json.stringify`, `fn.json.parse` | Modelled |
+| CSV, XML and YAML | — | JSON has nodes; CSV, XML and YAML do not. Use Import plus a Method Call, or keep the code as Raw Code. |
 | Databases and queries | — | The SQL target writes PL/pgSQL, and other targets reach a driver through Import plus Method Call; there is no query node. |
 | Base64, hex and binary layout | — | No encode/decode node for base64, hex, byte buffers or endianness. |
 

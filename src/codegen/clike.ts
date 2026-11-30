@@ -964,6 +964,16 @@ const CPP_INCLUDES: [line: string, needs: string[]][] = [
 
 const CS_HELPERS: HelperUnit[] = [
   [
+    "StudioJson(",
+    [
+      "// The default encoder escapes quotes and non-ASCII as \\uXXXX, which would",
+      "// not match the compact JSON the other targets write; these options keep the",
+      "// text the same in every language.",
+      "static readonly System.Text.Json.JsonSerializerOptions StudioJsonOptions = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };",
+      "static string StudioJson(object value) { return System.Text.Json.JsonSerializer.Serialize(value, StudioJsonOptions); }",
+    ],
+  ],
+  [
     "StudioMin(",
     [
       "static int StudioMin(List<int> v) { if (v.Count == 0) return 0; var best = v[0]; foreach (var item in v) if (item < best) best = item; return best; }",

@@ -108,14 +108,21 @@ const run = (command: string, args: string[], file: string) => {
 };
 
 const cases: { id: string; file: string; run: (file: string) => void }[] = [
-  { id: "python", file: "main.py", run: (f) => execSync(`python "${f}"`, { cwd: root, encoding: "utf8" }) },
+  { id: "python", file: "main.py", run: (f) => execSync(`"C:/Users/David/AppData/Local/Programs/Python/Python313/python.exe" "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "javascript", file: "main.js", run: (f) => execSync(`node "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "go", file: "main.go", run: (f) => execSync(`go run "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "php", file: "main.php", run: (f) => execSync(`php "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "ruby", file: "main.rb", run: (f) => execSync(`ruby "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "dart", file: "main.dart", run: (f) => execSync(`dart run "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "java", file: "Main.java", run: () => execSync(`javac Main.java && java Main`, { cwd: root, encoding: "utf8" }) },
-  { id: "rust", file: "main.rs", run: (f) => execSync(`rustc "${f}" -o main.exe && main.exe`, { cwd: root, encoding: "utf8" }) },
+  {
+    id: "rust",
+    file: "main.rs",
+    run: (f) => {
+      execSync(`rustc "${f}" -o probe.exe 2>/dev/null`, { cwd: root, stdio: "pipe" });
+      return execFileSync(`${root}/probe.exe`, { cwd: root, encoding: "utf8" });
+    },
+  },
   { id: "perl", file: "main.pl", run: (f) => execSync(`perl "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "lua", file: "main.lua", run: (f) => execSync(`lua "${f}"`, { cwd: root, encoding: "utf8" }) },
   { id: "csharp", file: "app/Program.cs", run: () => execSync(`dotnet run --project app`, { cwd: root, encoding: "utf8" }) },

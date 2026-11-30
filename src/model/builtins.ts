@@ -1835,7 +1835,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
         ctx.use("json");
         return `json.dumps(${value}, separators=(",", ":"))`;
       },
-      csharp: ([value]) => `System.Text.Json.JsonSerializer.Serialize(${value})`,
+      csharp: ([value]) => `StudioJson(${value})`,
       go: ([value], ctx) => {
         ctx.use("encoding/json");
         return `studioJson(${value})`;

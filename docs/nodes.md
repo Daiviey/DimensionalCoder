@@ -3,7 +3,7 @@
 Generated from `src/model/registry.ts` and `src/model/builtins.ts` by `npm run docs:nodes`.
 Do not edit by hand — change the catalog and regenerate.
 
-The catalog holds **112 nodes**: 51 structural nodes in 9 domains, and 61 standard-library operations generated from the built-in table.
+The catalog holds **114 nodes**: 51 structural nodes in 9 domains, and 63 standard-library operations generated from the built-in table.
 
 ## How to read a node
 
@@ -1598,6 +1598,43 @@ The expression form of an If: returns If true when Condition holds and If false 
 - **SQL (PostgreSQL)**: `CASE WHEN cond THEN a ELSE b END`
 - **Julia**: `condition ? a : b`
 
+## Data (standard library)
+
+### `fn.json.stringify` — To JSON
+
+JSON · parameters: Value (any) · returns: JSON (string)
+
+Serialises the value to JSON: a record becomes `{"a":1}`, a list `[1,2]`, text is quoted, and booleans become `true`/`false`. The output is compact, with no spaces after `:` or `,`, so the same graph writes the same bytes in every target here. Use it to save state with Write File, to build a log line, or as the body of a request.
+
+- **Python**: `json.dumps(v, separators=(",", ":")) · import json`
+- **C#**: `JsonSerializer.Serialize(v) · System.Text.Json`
+- **Go**: `studioJson(v) · encoding/json`
+- **JavaScript**: `JSON.stringify(v)`
+- **TypeScript**: `JSON.stringify(v)`
+- **PHP**: `json_encode(v)`
+- **Ruby**: `JSON.generate(v) · require "json"`
+- **Dart**: `jsonEncode(v) · dart:convert`
+- **PowerShell**: `ConvertTo-Json -Compress`
+- **Swift**: `JSONSerialization.data(withJSONObject:)`
+- **SQL (PostgreSQL)**: `to_jsonb(v)::text`
+
+### `fn.json.parse` — From JSON
+
+JSON · parameters: JSON (string) · returns: Value (any)
+
+Parses JSON text into a value: an object becomes a record, an array a list, a number a number. Only targets with a dynamic value can return one (Python, Go, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell and SQL); a typed target would have to invent a record shape, so the node is hidden there. Malformed text raises in Python and JavaScript and reads as no value in Go, PHP, Ruby, Dart and SQL.
+
+- **Python**: `json.loads(s) · import json`
+- **Go**: `studioParseJson(s) · encoding/json`
+- **JavaScript**: `JSON.parse(s)`
+- **TypeScript**: `JSON.parse(s)`
+- **PHP**: `json_decode(s, true)`
+- **Ruby**: `JSON.parse(s) · require "json"`
+- **Dart**: `jsonDecode(s) · dart:convert`
+- **PowerShell**: `ConvertFrom-Json s`
+- **Swift**: `JSONSerialization.jsonObject(with:)`
+- **SQL (PostgreSQL)**: `s::jsonb`
+
 ## Environment (standard library)
 
 ### `fn.env.get` — Environment Variable
@@ -1659,9 +1696,9 @@ Returns the file's contents as one string, with the line endings exactly as they
 
 ### `fn.file.write` — Write File
 
-Write · parameters: Path (string), Text (string) · returns: Written (boolean)
+Write · parameters: Path (string), Text (string) · returns: nothing
 
-Writes Text to Path as UTF-8, creating the file if it does not exist and replacing it if it does, and returns true when the write succeeded. A value node only runs when something reads it, so wire the result into an Expression node (or a Print or If) to make the write happen. The folder must already exist: no target creates parent folders here.
+Writes Text to Path as UTF-8, creating the file if it does not exist and replacing it if it does. This is a statement, so it runs where it sits on the flow: connect it between two statements and the write happens at that point, in that order, with nothing wired to a result. The folder must already exist; no target creates parent folders here.
 
 - **Python**: `open(path, "w").write(text)`
 - **C++**: `studio_write_file(path, text) · ofstream`
