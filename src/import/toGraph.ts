@@ -56,6 +56,11 @@ const BIN_NODES: Record<string, string> = {
   "*": "math.mul",
   "/": "math.div",
   "%": "math.mod",
+  "&": "fn.math.bitAnd",
+  "|": "fn.math.bitOr",
+  "^": "fn.math.bitXor",
+  "<<": "fn.math.shiftLeft",
+  ">>": "fn.math.shiftRight",
   "==": "logic.eq",
   "!=": "logic.neq",
   "<": "logic.lt",
@@ -74,6 +79,8 @@ function exprText(e: Expr): string {
       return e.v;
     case "str":
       return JSON.stringify(e.v);
+    case "regex":
+      return `/${e.pattern}/${e.flags ?? ""}`;
     case "bool":
       return e.v;
     case "var":
@@ -215,6 +222,8 @@ class Builder {
         return this.leaf("lit.number", x, y, { value: e.v });
       case "str":
         return this.leaf("lit.string", x, y, { value: e.v });
+      case "regex":
+        return this.leaf("lit.regex", x, y, { value: e.pattern, flags: e.flags ?? "" });
       case "bool":
         return this.leaf("lit.boolean", x, y, { value: e.v });
       case "var":

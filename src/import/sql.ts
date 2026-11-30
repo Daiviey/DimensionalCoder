@@ -202,6 +202,8 @@ function exprText(e: Expr): string {
         return `${exprText(e.args[0])}.${e.fields.name}`;
       }
       return `${e.fn}(${e.args.map(exprText).join(", ")})`;
+    case "regex":
+      return `'${e.pattern.replace(/'/g, "''")}'`;
     default:
       return e.text;
   }

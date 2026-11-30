@@ -465,6 +465,9 @@ export abstract class BaseGenerator implements CodeGenerator {
       case "literal": {
         if (def.id === "lit.number") return this.litNumber(String(node.data.value ?? "0"));
         if (def.id === "lit.string") return this.litString(String(node.data.value ?? ""));
+        if (def.id === "lit.regex") {
+          return this.litRegex(String(node.data.value ?? ""), String(node.data.flags ?? ""));
+        }
         if (def.id === "lit.boolean") return this.litBool(String(node.data.value ?? "true"));
         if (def.id === "list.literal") return this.litList(String(node.data.value ?? ""));
         if (def.id === "lit.object") return this.objectExpr(nodeId);
@@ -1748,6 +1751,49 @@ export abstract class BaseGenerator implements CodeGenerator {
 
   /** The target's spelling of "no value": None, null, nil, nullptr. */
   protected abstract litNull(): string;
+
+  /**
+   * A regular-expression pattern as a value. Targets with a `/…/` literal write
+   * the pattern exactly as it was imported; the rest build their engine's
+   * compiled pattern, and a language with no engine keeps the pattern as text
+   * and says so instead of emitting something that would not run.
+   */
+  protected litRegex(pattern: string, flags: string): string {
+    const text = this.litString(pattern);
+    switch (this.id) {
+      case "javascript":
+      case "typescript":
+      case "ruby":
+        return `/${pattern}/${flags}`;
+      case "perl":
+        return `qr/${pattern}/${flags}`;
+      case "php":
+        return this.litString(`/${pattern}/${flags}`);
+      case "python":
+        return `re.compile(${text})`;
+      case "go":
+        return `regexp.MustCompile(\`${pattern}\`)`;
+      case "rust":
+        return `Regex::new(r"${pattern}").unwrap()`;
+      case "java":
+        return `Pattern.compile(${text})`;
+      case "csharp":
+        return `new Regex(${text})`;
+      case "cpp":
+        return `std::regex(${text})`;
+      case "dart":
+        return `RegExp(${text})`;
+      case "julia":
+        return `r"${pattern}"`;
+      case "powershell":
+        return `[regex]::new(${text})`;
+      case "swift":
+        return `try! NSRegularExpression(pattern: ${text})`;
+      default:
+        this.warn(`${this.id} has no regular-expression literal; the pattern was kept as text.`);
+        return text;
+    }
+  }
 
   protected abstract litNumber(raw: string): string;
   protected abstract litString(raw: string): string;

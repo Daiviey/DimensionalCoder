@@ -461,6 +461,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     emit: {
       python: ([a, b]) => `(${a} | ${b})`,
       cpp: ([a, b]) => `(${a} | ${b})`,
+      c: ([a, b]) => `(${a} | ${b})`,
       csharp: ([a, b]) => `(${a} | ${b})`,
       go: ([a, b]) => `(${a} | ${b})`,
       rust: ([a, b]) => `(${a} | ${b})`,
@@ -491,6 +492,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     emit: {
       python: ([a, b]) => `(${a} & ${b})`,
       cpp: ([a, b]) => `(${a} & ${b})`,
+      c: ([a, b]) => `(${a} & ${b})`,
       csharp: ([a, b]) => `(${a} & ${b})`,
       go: ([a, b]) => `(${a} & ${b})`,
       rust: ([a, b]) => `(${a} & ${b})`,
@@ -522,6 +524,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     emit: {
       python: ([a, b]) => `(${a} ^ ${b})`,
       cpp: ([a, b]) => `(${a} ^ ${b})`,
+      c: ([a, b]) => `(${a} ^ ${b})`,
       csharp: ([a, b]) => `(${a} ^ ${b})`,
       go: ([a, b]) => `(${a} ^ ${b})`,
       rust: ([a, b]) => `(${a} ^ ${b})`,
@@ -553,6 +556,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     emit: {
       python: ([a, b]) => `(${a} << ${b})`,
       cpp: ([a, b]) => `(${a} << ${b})`,
+      c: ([a, b]) => `(${a} << ${b})`,
       csharp: ([a, b]) => `(${a} << (int) (${b}))`,
       go: ([a, b]) => `(${a} << ${b})`,
       rust: ([a, b]) => `((${a}) << ((${b}) as u32))`,
@@ -584,6 +588,7 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     emit: {
       python: ([a, b]) => `(${a} >> ${b})`,
       cpp: ([a, b]) => `(${a} >> ${b})`,
+      c: ([a, b]) => `(${a} >> ${b})`,
       csharp: ([a, b]) => `(${a} >> (int) (${b}))`,
       go: ([a, b]) => `(${a} >> ${b})`,
       rust: ([a, b]) => `((${a}) >> ((${b}) as u32))`,

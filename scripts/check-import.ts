@@ -115,10 +115,28 @@ interface Row {
   id: string;
   exact: boolean;
   overlap: number;
+  /** Lines present somewhere in the regenerated file, whatever their order. */
+  present: number;
   before: number;
   after: number;
   lost: string[];
   diffs: string[];
+}
+
+/** Share of the original lines that are present at all, order aside. */
+function presentShare(a: string[], b: string[]): number {
+  if (!a.length) return 1;
+  const remaining = new Map<string, number>();
+  for (const line of b) remaining.set(line, (remaining.get(line) ?? 0) + 1);
+  let found = 0;
+  for (const line of a) {
+    const count = remaining.get(line) ?? 0;
+    if (count > 0) {
+      found += 1;
+      remaining.set(line, count - 1);
+    }
+  }
+  return found / a.length;
 }
 
 const rows: Row[] = [];
@@ -136,6 +154,7 @@ for (const tour of LANGUAGE_TOURS) {
     id: language,
     exact: normalize(first) === normalize(second),
     overlap: lineOverlap(before, after),
+    present: presentShare(before, after),
     before: before.length,
     after: after.length,
     lost: lostLines(before, after),
@@ -148,14 +167,19 @@ for (const row of rows) {
   console.log(
     `${row.id.padEnd(11)} ${row.exact ? "exact " : "differs"}  lines ${String(row.before).padStart(
       4,
-    )} -> ${String(row.after).padStart(4)}  kept ${(row.overlap * 100).toFixed(1)}%`,
+    )} -> ${String(row.after).padStart(4)}  kept ${(row.overlap * 100).toFixed(1).padStart(4)}%  present ${(
+      row.present * 100
+    ).toFixed(1)}%`,
   );
 }
 
 const exact = rows.filter((row) => row.exact).length;
 const average = rows.reduce((sum, row) => sum + row.overlap, 0) / rows.length;
+const presentAverage = rows.reduce((sum, row) => sum + row.present, 0) / rows.length;
 console.log(
-  `\nRound trip: ${exact}/${rows.length} targets byte-identical, ${(average * 100).toFixed(1)}% of lines kept on average.`,
+  `\nRound trip: ${exact}/${rows.length} targets byte-identical, ${(average * 100).toFixed(
+    1,
+  )}% of lines kept in order, ${(presentAverage * 100).toFixed(1)}% present anywhere (order aside).`,
 );
 
 if (detail) {

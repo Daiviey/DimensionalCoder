@@ -14,13 +14,44 @@ each construct maps, and exactly what still arrives as a Raw Code node.
   C, Cilk, Zig, Lua, Bash, Pascal, Perl, Julia and SQL rebuild statements, links and print nodes; Ruby,
   Lisp, Lean, RPG and HLSL arrive mostly as source nodes because their statement shape has no pins yet;
   assembly arrives as one Raw Code node, since registers and jumps have no pins at all.
+- Keyed literals are modelled, not raw: a keyword/opcode table written as `{ "if": "KW_IF" }`,
+  `const T: Record<string,string> = {…}`, Go `map[string]string{…}` or Ruby `{ "a" => 1 }` becomes a
+  Record node with one field per key, and `namedtuple(...)`/`re.compile(...)` stay ordinary calls.
+- A regex literal is a Regex node, not source. `/^[a-z]+$/` lexes as a pattern wherever a value is
+  expected (after `(`, `=`, `,`, `return` — never after a value, so division is untouched); the node
+  keeps the pattern and its flags, and each target writes its own form: `/…/` for JavaScript,
+  TypeScript and Ruby, `qr/…/` for Perl, `re.compile(r"…")` for Python, `regexp.MustCompile(\u0060…\u0060)` for Go, `Regex::new(r"…").unwrap()` for
+  Rust, `Pattern.compile`/`new Regex`/`std::regex`/`RegExp` elsewhere. A target with no regex engine
+  keeps the pattern as text and warns instead of emitting code that would not run.
+- Operators a systems program leans on are modelled, not raw: `&`, `|`, `^`, `<<` and `>>` parse at
+  C's precedence and become Bitwise And/Or/Xor and Shift Left/Right nodes (C had no emitter for them and
+  now does), and `x += 1`, `flags |= MASK`, `shift <<= 2` stay **compound assignments** instead of being
+  expanded to `x = (x + 1)`.
+- Comments in the C family (`//`, `/* … */`) are statements now. They used to be whitespace that the
+  tokenizer threw away, which cost every C-like target its comments on the way back out.
+- Type declarations are recognised by their keyword alone (`trait StudioText {`, `impl StudioText for
+  i64 {`), so a Rust trait, an `interface`, an `enum` or a `struct` block is kept whole instead of
+  losing its head and body. `require`/`require_once`/`include_once` keep their line as an import.
+- `npm run check:import-cases` is the regression gate for these fixes: four real tokenizers
+  (`scripts/import-cases/`) — Python with a class and a loop over a call result, TypeScript with typed
+  tables, a regex literal and a typed function, Go with a map literal, a struct and `regexp`, and C with
+  bit flags, shifts, compound assignments and a comment — must import without warnings (Python: exactly
+  the class and loop warnings), keep their blocks verbatim and regenerate the same operators.
+  It runs as part of `npm run build`.
+- A class or `match` block has no node, so it is kept **whole and verbatim** (one source node, one
+  warning) instead of being shredded line by line; the same applies to a `for` the graph cannot index.
 - `npm run check:import` measures the gap instead of guessing at it: for every target it generates the
-  tour, imports that text and generates again, then prints byte-identical / lines-kept per target. Lua,
-  Perl, Julia and Pascal now round-trip byte for byte, and 59.8% of lines survive on average across the
-  28 targets — Ruby 99.4%, assembly 93.6%, Python 92.8%, C++ 79.2%, Go 59.8%, Java 27.2%, CSS 4.9%.
-  `--only <target>` measures one target, and `--detail <target>` (or `--detail` alone) prints the lines
-  that did not survive, marking a difference that is only indentation. Closing the rest is the work this
-  report exists to drive.
+  tour, imports that text and generates again, then prints two numbers per target — lines kept **in
+  order**, and lines **present anywhere** (order aside). Lua, Perl, Julia and Pascal round-trip byte for
+  byte; 70.5% of lines survive in order and 80.1% are present somewhere across the 28 targets — Java
+  98.4%, C# 98.4%, TypeScript 97.7%, JavaScript 97.6%, assembly 93.4%, Python 92.8%, C 92.9%, C++
+  90.1%, Go 81.5%, Swift 70.6%, PHP 64% present, SQL 98% present but fully reordered, Rust 72% present,
+  CSS 4.9%. `--only <target>` measures one target, and `--detail <target>` (or `--detail` alone) prints
+  the lines that did not survive, marking a difference that is only indentation. Closing the rest is the
+  work this report exists to drive.
+- Still not modelled, and therefore kept as source: pointers and allocation (`malloc`, `*p`, `&x` used
+  as a type), templates and generics as values, threads and locks, sockets, unions, enums as nodes,
+  function pointers, class members (a class body is one verbatim node), and Bash's own function syntax.
 - A construct the importer cannot model is kept as a `Raw Code` statement with its original text, so it
   still round-trips and still runs; it simply has no pins. `--detail` is how you find it: the first line
   that differs is almost always the first construct with no node.

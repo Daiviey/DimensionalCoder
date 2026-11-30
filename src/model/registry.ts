@@ -674,6 +674,20 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     languages: TEXT_LANGUAGES,
   },
   {
+    id: "lit.regex",
+    code: "/^[a-z]+$/",
+    kind: "literal",
+    label: "Regex",
+    domain: "Values",
+    group: "Literals",
+    summary: "A regular-expression pattern.",
+    description:
+      "A pattern for the target's regex engine. JavaScript, TypeScript and Ruby write it as a `/…/` literal exactly as the source had it, Perl as `qr/…/`; the other targets build their engine's compiled pattern (Python `re.compile(r\"…\")`, Go `regexp.MustCompile(\u0060…\u0060)`, Rust `Regex::new(r\"…\").unwrap()`, Java `Pattern.compile(\"…\")`, C# `new Regex(\"…\")`). A target with no regex engine keeps the pattern as text and says so in its warnings. The Value field holds the pattern without its slashes; Flags holds `gi`, `m` and the like.",
+    inputs: [],
+    outputs: [{ id: "value", label: "Pattern", type: "string" }],
+    defaults: { value: "^[a-z]+$", flags: "" },
+  },
+  {
     id: "lit.boolean",
     code: "True",
     kind: "literal",

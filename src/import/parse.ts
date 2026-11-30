@@ -12,6 +12,8 @@ import { parseSql } from "./sql";
 export type Expr =
   | { k: "num"; v: string }
   | { k: "str"; v: string }
+  /** A `/pattern/flags` literal: `pattern` is the text between the slashes. */
+  | { k: "regex"; pattern: string; flags?: string }
   | { k: "bool"; v: string }
   | { k: "list"; items: Expr[] }
   | { k: "object"; entries: { key: string; value: Expr }[] }
@@ -98,15 +100,34 @@ export interface SourceParse {
 /* ------------------------------------------------------------------ */
 
 interface Token {
-  t: "id" | "num" | "str" | "op" | "punc";
+  t: "id" | "num" | "str" | "op" | "punc" | "comment";
   v: string;
   line: number;
+  /** A `/…/` literal: `v` holds the pattern, not a string's contents. */
+  regex?: boolean;
+  /** Trailing flags of a `/…/` literal, such as `gi`. */
+  flags?: string;
+}
+
+/**
+ * A `/` opens a regex literal only where a value is expected. After a value it
+ * is division (`total / count`), after a value-like keyword it is too, and after
+ * an operator, bracket or comma a pattern is the only thing it can be.
+ */
+function regexCanStart(prev: Token | undefined): boolean {
+  if (!prev) return true;
+  if (prev.t === "op") return true;
+  if (prev.t === "punc") return /^[([{,;:]$/.test(prev.v);
+  return prev.t === "id" && /^(return|case|when|match|typeof|in)$/.test(prev.v);
 }
 
 const OPS2 = [
   "==", "!=", "<=", ">=", "&&", "||", ":=", "->", "::", "+=", "-=", "*=", "/=",
-  "**", "<<", ">>",
+  "%=", "&=", "|=", "^=", "**", "<<", ">>",
 ];
+
+/** Three-character operators, longest first: `<<=` must not lex as `<<` then `=`. */
+const OPS3 = ["<<=", ">>=", "**="];
 
 const OPERATORS = "+-*/%=!&|<>~";
 const PUNCS = "(){}[];,.:?@$";
@@ -121,7 +142,14 @@ const ESC: Record<string, string> = {
   "'": "'",
 };
 
-export function tokenize(text: string): Token[] {
+/**
+ * Source text to tokens.
+ *
+ * `comments` keeps `//` and `/* … *\/` as tokens. Only the C-family parser asks
+ * for that: in Python `//` is floor division, so the same text must lex as an
+ * operator there.
+ */
+export function tokenize(text: string, options: { comments?: boolean } = {}): Token[] {
   const toks: Token[] = [];
   let i = 0;
   let line = 1;
@@ -137,17 +165,33 @@ export function tokenize(text: string): Token[] {
       i++;
       continue;
     }
-    if ((c === "/" && text[i + 1] === "/") || c === "#") {
+    if (c === "/" && text[i + 1] === "/") {
+      const start = i + 2;
+      while (i < text.length && text[i] !== "\n") i++;
+      if (options.comments) {
+        toks.push({ t: "comment", v: text.slice(start, i).replace(/^\s/, ""), line });
+      }
+      continue;
+    }
+    if (c === "#") {
+      // Preprocessor lines (`#include`, `#define`) and Python comments alike:
+      // nothing after the marker on that line is a statement this model holds.
       while (i < text.length && text[i] !== "\n") i++;
       continue;
     }
     if (c === "/" && text[i + 1] === "*") {
+      const start = i + 2;
+      const startLine = line;
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
         if (text[i] === "\n") line++;
         i++;
       }
+      const end = i;
       i += 2;
+      if (options.comments) {
+        toks.push({ t: "comment", v: text.slice(start, end).trim(), line: startLine });
+      }
       continue;
     }
     if (c === '"' || c === "'") {
@@ -170,6 +214,35 @@ export function tokenize(text: string): Token[] {
       toks.push({ t: "str", v: value, line: startLine });
       continue;
     }
+    if (c === "/" && regexCanStart(toks[toks.length - 1])) {
+      let j = i + 1;
+      let pattern = "";
+      let closed = false;
+      while (j < text.length && text[j] !== "\n") {
+        if (text[j] === "\\" && j + 1 < text.length) {
+          pattern += text[j] + text[j + 1];
+          j += 2;
+          continue;
+        }
+        if (text[j] === "/") {
+          closed = true;
+          break;
+        }
+        pattern += text[j];
+        j += 1;
+      }
+      if (closed) {
+        j += 1;
+        let flags = "";
+        while (j < text.length && /[a-z]/.test(text[j])) {
+          flags += text[j];
+          j += 1;
+        }
+        toks.push({ t: "str", v: pattern, line, regex: true, flags });
+        i = j;
+        continue;
+      }
+    }
     if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(text[i + 1] ?? ""))) {
       let s = "";
       while (i < text.length && /[0-9.]/.test(text[i])) {
@@ -190,6 +263,12 @@ export function tokenize(text: string): Token[] {
         i++;
       }
       toks.push({ t: "id", v: s, line });
+      continue;
+    }
+    const three = text.slice(i, i + 3);
+    if (OPS3.includes(three)) {
+      toks.push({ t: "op", v: three, line });
+      i += 3;
       continue;
     }
     const two = text.slice(i, i + 2);
@@ -232,26 +311,42 @@ class Cursor {
   }
 }
 
+/**
+ * Operator precedence, loosest first, in steps of ten so a new operator can be
+ * slotted in at the language's own level instead of renumbering the table. The
+ * bitwise and shift operators sit where C puts them, which is also where the
+ * flags-and-masks code that needs them expects them to bind.
+ */
 const PREC: Record<string, number> = {
-  or: 1,
-  "||": 1,
-  and: 2,
-  "&&": 2,
-  "==": 3,
-  "!=": 3,
-  "<": 4,
-  "<=": 4,
-  ">": 4,
-  ">=": 4,
-  "+": 5,
-  "-": 5,
-  "*": 6,
-  "/": 6,
-  "%": 6,
-  "**": 7,
+  or: 10,
+  "||": 10,
+  and: 20,
+  "&&": 20,
+  "|": 25,
+  "^": 26,
+  "&": 27,
+  "==": 30,
+  "!=": 30,
+  "<": 40,
+  "<=": 40,
+  ">": 40,
+  ">=": 40,
+  "<<": 45,
+  ">>": 45,
+  "+": 50,
+  "-": 50,
+  "*": 60,
+  "/": 60,
+  "%": 60,
+  "**": 70,
 };
 
 const LEN_PROPS = new Set(["Count", "Length", "len", "size"]);
+
+/** `+=`, `<<=`, `&=`: the compound assignments a statement can keep as itself. */
+const AUGMENT_OPS = new Set([
+  "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "|=", "^=", "**=",
+]);
 
 /** Namespaces and package prefixes whose `.member` really is a path. */
 const PACKAGES = new Set([
@@ -372,6 +467,7 @@ function balancedText(c: Cursor, open: string, close: string): string {
 }
 
 function parsePrimary(c: Cursor): Expr {
+  while (c.peek()?.t === "comment") c.next();
   const tk = c.peek();
   if (!tk) return { k: "raw", text: "" };
 
@@ -381,6 +477,7 @@ function parsePrimary(c: Cursor): Expr {
   }
   if (tk.t === "str") {
     c.next();
+    if (tk.regex) return { k: "regex", pattern: tk.v, flags: tk.flags ?? "" };
     return { k: "str", v: tk.v };
   }
   if (tk.t === "id") {
@@ -729,6 +826,8 @@ function exprCode(expr: Expr): string {
       return expr.v;
     case "str":
       return JSON.stringify(expr.v);
+    case "regex":
+      return `/${expr.pattern}/${expr.flags ?? ""}`;
     case "bool":
       return expr.v;
     case "var":
@@ -836,6 +935,85 @@ function pyLines(source: string): PyLine[] {
     out.push({ indent, text, line });
   }
   return out;
+}
+
+/**
+ * A keyed literal on one line, in the shapes the targets declare lookup tables in:
+ *
+ *   const KEYWORDS: Record<string, string> = { if: "KW_IF" };   (TS, C#, JS)
+ *   var keywords = map[string]string{"if": "KW_IF"}            (Go)
+ *   KEYWORDS = { "if": "KW_IF" }                               (Python, Ruby, PHP)
+ *   static Map<String,String> M = Map.of("if", "KW_IF");       (Java)
+ *
+ * Either side may use `:`, `=>` or Go's `:` inside the braces. The keys become a
+ * Record node's fields, so a keyword table is editable instead of raw source.
+ */
+function dictionaryDeclaration(
+  text: string,
+): { name: string; entries: { key: string; value: string }[] } | null {
+    const match =
+    /^\s*(?:(?:const|let|var|val|auto|my|static|final|private|public)\s+)*([A-Za-z_]\w*)\s*(?::\s*[^=]+?)?\s*(?::=|=|=>)\s*(?:(?:map|Map|HashMap|Dictionary|dict|Record|std::map|object|new)\b[^{=]*)?\{([^{}]*)\}\s*;?\s*$/.exec(
+      text,
+    );
+  if (!match) return null;
+  const body = match[2].trim();
+  if (!body) return { name: match[1], entries: [] };
+
+  const entries: { key: string; value: string }[] = [];
+  for (const part of splitTopLevel(body)) {
+    const pair = topLevelPair(part);
+    if (!pair) return null;
+    const key = pair[0].trim().replace(/^["']|["']$/g, "").replace(/^:(?=\w)/, "");
+    if (!key) return null;
+    entries.push({ key: key.replace(/\s+/g, " "), value: pair[1].trim() });
+  }
+  return { name: match[1], entries };
+}
+
+/** Splits at commas that are not inside quotes or brackets. */
+function splitTopLevel(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote && text[i - 1] !== "\\") quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+/** Splits `k: v`, `k => v` or `k = v` at the first separator outside quotes. */
+function topLevelPair(part: string): [string, string] | null {
+  let quote = "";
+  let depth = 0;
+  for (let i = 0; i < part.length; i++) {
+    const ch = part[i];
+    if (quote) {
+      if (ch === quote && part[i - 1] !== "\\") quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (depth === 0) {
+      if (ch === ":") return [part.slice(0, i), part.slice(i + 1)];
+      if (ch === "=" && part[i + 1] === ">") return [part.slice(0, i), part.slice(i + 2)];
+      if (ch === "=" && part[i + 1] !== "=") return [part.slice(0, i), part.slice(i + 1)];
+    }
+  }
+  return null;
 }
 
 /** Split `name = expr` at the first top-level assignment operator. */
@@ -1047,14 +1225,32 @@ export function parsePython(source: string): SourceParse {
 
   const parseBlock = (indent: number): Stmt[] => {
     const stmts: Stmt[] = [];
+    /**
+     * Source lines as written, indented relative to the block's own column, so a
+     * kept block re-emits with its layout instead of collapsing to column 0.
+     */
+    const verbatim = (from: number, to: number): string =>
+      lines
+        .slice(from, to)
+        .map((entry) => " ".repeat(Math.max(entry.indent - indent, 0)) + entry.text)
+        .join("\n");
+    /** The first line after `from` that is not indented deeper than this block. */
+    const endOfIndented = (from: number): number => {
+      let j = from;
+      while (j < lines.length && lines[j].indent > indent) j += 1;
+      return j;
+    };
     while (index < lines.length) {
       const line = lines[index];
       if (line.indent < indent) break;
       if (line.indent > indent) {
-        // Unexpected indent: treat it as part of the same block.
-        index++;
-        stmts.push({ k: "raw", text: line.text, line: line.line });
-        warnings.push(`Line ${line.line}: unexpected indentation, kept as a comment.`);
+        // An indented run with no modelled header above it is one opaque block:
+        // keeping it whole preserves its formatting instead of emitting a bare
+        // line per statement and a warning per line.
+        const start = index;
+        index = endOfIndented(start);
+        stmts.push({ k: "raw", text: verbatim(start, index), line: line.line });
+        warnings.push(`Line ${line.line}: unparsed indented block kept as source, verbatim.`);
         continue;
       }
       index++;
@@ -1102,6 +1298,7 @@ export function parsePython(source: string): SourceParse {
       }
       if (/^for\s/.test(line.text)) {
         const header = /^for\s+([A-Za-z_]\w*)\s+in\s+(.+?):\s*$/.exec(line.text);
+        const start = index;
         if (header) declared.add(header[1]);
         const body = block();
         const lowered = header ? lowerPythonFor(header[1], header[2], body, warnings) : null;
@@ -1109,8 +1306,13 @@ export function parsePython(source: string): SourceParse {
           stmts.push(...lowered);
           continue;
         }
-        warnings.push(`Line ${line.line}: "${line.text}" is a loop over a value DimensionalCoder cannot index; it was kept as a comment.`);
-        stmts.push({ k: "passthrough", text: line.text });
+        // The loop is kept whole, header and body verbatim, rather than losing
+        // everything the graph cannot index: iterating a call result or a dict's
+        // items survives as source instead of disappearing.
+        stmts.push({ k: "raw", text: verbatim(start - 1, index), line: line.line });
+        warnings.push(
+          `Line ${line.line}: "${line.text}" is a loop over a value DimensionalCoder cannot index; the loop was kept as source, verbatim.`,
+        );
         continue;
       }
       if (/^def\s|^async\s+def\s/.test(line.text)) {
@@ -1172,9 +1374,23 @@ export function parsePython(source: string): SourceParse {
         stmts.push({ k: "passthrough", text: line.text });
         continue;
       }
+      // A compound statement the model has no node for (a class, a match block,
+      // an async context manager) is kept whole: header plus its indented body,
+      // verbatim, so nothing inside it is rewritten or dropped.
+      const opaqueCompound =
+        (/^(class|match)\b/.test(line.text) && /:\s*(#.*)?$/.test(line.text)) ||
+        /^async\s+(with|for)\b/.test(line.text);
+      if (opaqueCompound) {
+        const start = index - 1;
+        index = endOfIndented(index);
+        stmts.push({ k: "raw", text: verbatim(start, index), line: line.line });
+        const what = /^class\b/.test(line.text) ? "class" : "block";
+        warnings.push(`Line ${line.line}: ${what} kept as source, verbatim; its body is not modelled.`);
+        continue;
+      }
       if (
-        /^(try|except|finally|class|@|assert|global|nonlocal|del|match)\b/.test(line.text) ||
-        /^(else:|elif\b|async\s+(with|for)\b)/.test(line.text)
+        /^(try|except|finally|@|assert|global|nonlocal|del)\b/.test(line.text) ||
+        /^(else:|elif\b)/.test(line.text)
       ) {
         stmts.push({ k: "passthrough", text: line.text });
         continue;
@@ -1238,11 +1454,14 @@ export function parsePython(source: string): SourceParse {
 /* ------------------------------------------------------------------ */
 
 const SKIP_TOP = new Set([
-  "using", "import", "package", "include", "use", "extern", "namespace", "pragma",
+  "using", "import", "package", "include", "include_once", "require", "require_once",
+  "use", "extern", "namespace", "pragma",
 ]);
 
 export function parseCLike(source: string): SourceParse {
-  const c = new Cursor(tokenize(source));
+  // The C family keeps `//` and `/* … */` as tokens so a comment is a statement
+  // that survives the round trip, not whitespace that disappears.
+  const c = new Cursor(tokenize(source, { comments: true }));
   const warnings: string[] = [];
   const sourceLines = source.split(/\r?\n/);
   /** Counter behind the `items1`, `items2` lists that loops bind their input to. */
@@ -1787,6 +2006,20 @@ export function parseCLike(source: string): SourceParse {
   const parseSimple = (): Stmt => {
     const start = c.i;
     const first = c.peek()!;
+    // A lookup table written as one literal becomes a Record node with one
+    // field per key, which is the shape the targets all generate back.
+    const literal = dictionaryDeclaration(sourceLine(first.line) ?? "");
+    if (literal) {
+      const entries = literal.entries.map((entry) => ({
+        key: entry.key,
+        value: parseExpressionText(entry.value),
+      }));
+      // A value the expression parser cannot hold keeps the whole line as source.
+      if (entries.every((entry) => entry.value.k !== "raw")) {
+        while (c.peek() && c.toks[c.i].line === first.line) c.next();
+        return { k: "declare", name: literal.name, value: { k: "object", entries } };
+      }
+    }
     let nameTok: Token | undefined;
     let isDecl = false;
     const LEAD = new Set(["let", "var", "auto", "const", "constexpr", "mut", "static"]);
@@ -1815,6 +2048,14 @@ export function parseCLike(source: string): SourceParse {
     }
 
     if (nameTok && nameTok.t === "id") {
+      // `const KEYWORDS: Record<string, string> = …` — the annotation is kept in
+      // the name field's type slot by the generators, so skip past it here.
+      if (isDecl && c.is(":")) {
+        const mark = c.i;
+        c.next();
+        while (c.peek() && !c.is("=") && !c.is(":=") && !c.is(";") && !c.is("{")) c.next();
+        if (!c.is("=") && !c.is(":=")) c.i = mark;
+      }
       // `items[key] = value` writes into a container; Set Item is that statement.
       if (!isDecl && c.is("[")) {
         const mark = c.i;
@@ -1855,15 +2096,13 @@ export function parseCLike(source: string): SourceParse {
         // `x := v` is always a fresh declaration in Go.
         return { k: op.v === ":=" || isDecl ? "declare" : "assign", name: nameTok.v, value };
       }
-      if (op && ["+=", "-=", "*=", "/="].includes(op.v)) {
+      // `total += count` keeps its compound form: writing it back as
+      // `total = total + count` is the same value and a different file.
+      if (op && AUGMENT_OPS.has(op.v)) {
         c.next();
         const value = parseExpr(c);
         eatSemi();
-        return {
-          k: "assign",
-          name: nameTok.v,
-          value: { k: "bin", op: op.v[0], a: { k: "var", name: nameTok.v }, b: value },
-        };
+        return { k: "augment", name: nameTok.v, op: op.v.slice(0, -1), value };
       }
     }
 
@@ -1893,10 +2132,14 @@ export function parseCLike(source: string): SourceParse {
   const BLOCK_KEYWORDS = /^(try|catch|finally|lock|synchronized|defer)$/;
 
   const startsDeclaration = (): boolean => {
+    const first = c.peek();
+    if (!first || first.t !== "id") return false;
+    // `trait StudioText {`, `impl StudioText for i64 {`: the keyword is enough,
+    // whatever follows it names a type this model has no node for.
+    if (DECLARATION_KEYWORDS.test(first.v) || BLOCK_KEYWORDS.test(first.v)) return true;
     for (let j = c.i; j < c.i + 6 && j < c.toks.length; j++) {
       const tk = c.toks[j];
       if (tk.t !== "id") return false;
-      if (DECLARATION_KEYWORDS.test(tk.v) || BLOCK_KEYWORDS.test(tk.v)) return true;
       if (!MODIFIER_KEYWORDS.test(tk.v)) return false;
     }
     return false;
@@ -1934,9 +2177,11 @@ export function parseCLike(source: string): SourceParse {
     // Keep the original lines: Go needs newlines between struct fields.
     const startLine = c.toks[start].line;
     const endLine = c.toks[Math.max(start, end - 1)].line;
+    // The lines are kept exactly as written — indentation included — so a struct
+    // or class body re-emits byte for byte instead of collapsing to column zero.
     const text = sourceLines
       .slice(startLine - 1, endLine)
-      .map((line) => line.trim())
+      .map((line) => line.replace(/\s+$/, ""))
       .join("\n");
     return { k: "passthrough", text: terminated ? `${text}\n;` : text };
   };
@@ -2172,6 +2417,13 @@ export function parseCLike(source: string): SourceParse {
   const parseStatements = (): Stmt[] => {
     const out: Stmt[] = [];
     while (c.peek() && !c.is("}")) {
+      // A comment between statements is a statement of its own here.
+      const comment = c.peek();
+      if (comment?.t === "comment") {
+        c.next();
+        out.push({ k: "comment", text: comment.v });
+        continue;
+      }
       const stmt = parseStatement();
       if (Array.isArray(stmt)) out.push(...stmt);
       else if (stmt) out.push(stmt);
@@ -2201,10 +2453,17 @@ export function parseCLike(source: string): SourceParse {
     }
     if (j >= toks.length || closeParen < start || j - closeParen > 8) return null;
 
-    // `for (Foo x : xs)` style initializer lists look like a parameter list, so a
-    // `:` between the closing paren and the brace means this is not a function.
+    // A colon after the parameter list is a return type (`): boolean {`,
+    // `) : Result {`), so it is allowed as long as what follows reads as a type.
+    // A labelled statement (`label: x = 1`) does not, and stays out.
     for (let m = closeParen + 1; m < j; m++) {
-      if (toks[m].v === ":") return null;
+      if (toks[m].v !== ":") continue;
+      for (let n = m + 1; n < j; n++) {
+        const v = toks[n].v;
+        const typeLike =
+          toks[n].t === "id" || /^(\[|\]|<|>|\.|,|\?|\||&|:)$/.test(v);
+        if (!typeLike) return null;
+      }
     }
 
     let k = closeParen;
@@ -2390,6 +2649,13 @@ export function parseCLike(source: string): SourceParse {
     }
     if (tk.t === "punc" && tk.v === "}") {
       c.next();
+      continue;
+    }
+
+    // A comment between top-level items is a statement of its own.
+    if (tk.t === "comment") {
+      c.next();
+      statements.push({ k: "comment", text: tk.v });
       continue;
     }
 
