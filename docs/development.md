@@ -136,9 +136,12 @@ probed). Compare the two programs' output — that is the round-trip contract.
 `npm run check:generated` closes the gap the other two checks leave: it generates
 every preset/target program, then asserts that every file is non-empty, has
 its target's entry point, defines every `studio*`/`Studio*` helper it calls, and
-that each target owns exactly one language tour. A missing `void main()`, an
-unemitted `studio_trim` or a target without a tour fails the build instead of
-reaching a user.
+that each target owns exactly one language tour. It also guards the two switch
+mistakes that compile nowhere: a C or C++ `case` label holding text (only an
+integer constant is allowed there, so a text switch must be an if / else-if
+chain), and a `default:` arm of a fall-through switch that ends without a jump. A
+missing `void main()`, an unemitted `studio_trim`, a `case std::string(…)` or a
+branch without its `break` fails the build instead of reaching a user.
 
 ## Targets not implemented yet
 
@@ -281,7 +284,7 @@ turned into `fn.<id>` nodes automatically.
   output: stringOut(),
   api: {
     python: "s.ljust(width)",
-    cpp: "studio_pad(s, width) · add the helper to CPP_HELPERS",
+    cpp: "studio_pad(s, width) · add a CPP_HELPERS unit keyed by \"studio_pad(\"",
     // …
   },
   emit: {

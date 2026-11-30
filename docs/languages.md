@@ -1,7 +1,9 @@
 # Target languages
 
 The same graph is emitted for every target. What differs is the runtime model, the helpers the file
-carries, and the handful of constructs a target genuinely cannot express. That information is here;
+carries, and the handful of constructs a target genuinely cannot express. A helper is written only
+when the program calls it, so a graph that prints one number carries no list or text machinery, and
+`check:generated` fails if a call ever outlives its definition. That information is here;
 the node-by-node API names are in [nodes.md](nodes.md), whose **Targets** column is the authoritative
 answer to "is this node offered for that language?".
 
@@ -284,6 +286,8 @@ dropped, tuple unpacking goes through a temporary, and tabs become four spaces.
 - For Each emits `for (const auto& item : values)`, and a `range(…)` header becomes a counted `for`.
 - Division and modulo go through `studio_div` / `studio_mod`, which throw on a zero divisor. C++
   otherwise leaves `a / 0` as undefined behaviour — the process dies instead of the Try catching it.
+- A `switch` only takes an integer, so a Switch on text becomes an `if` / `else if` chain of the same
+  `std::string` comparison tests, with the default as the final `else`.
 
 ---
 
@@ -476,6 +480,8 @@ Notes:
   (no float is produced the way Python's `/` does).
 - Text concatenation is `studioConcat`, which allocates a new string with `malloc`; there is no garbage
   collector, so a loop that concatenates a lot grows the heap.
+- A `switch` only takes an integer, so a Switch on text becomes an `if` / `else if` chain that compares
+  with `strcmp(…) == 0`, which is the equality `const char *` values actually have.
 - **Records and exceptions are not offered**, and a graph that already carries one reports it. A list
   is the `studio_list` helper's counted array: a List node, Length, For Each, Sum, Sort, Reverse and
   Contains work on it, and a text list is not modelled because `const char **` would need its own

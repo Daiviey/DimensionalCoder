@@ -37,6 +37,78 @@ const HELPERS: Partial<Record<LanguageId, [call: string, definition: string][]>>
     ["studioMod(", "fn studioMod("],
     ["studioConcat(", "fn studioConcat("],
   ],
+  // These targets write a helper only when the body calls it, so the pair below
+  // is also the proof that the trigger and the definition agree.
+  cpp: [
+    ["studio_item(", "std::string studio_item("],
+    ["studio_list(", "std::string studio_list("],
+    ["studio_append(", "std::vector<T> studio_append("],
+    ["studio_sort(", "std::vector<T> studio_sort("],
+    ["studio_reverse(", "std::vector<T> studio_reverse("],
+    ["studio_concat(", "std::vector<T> studio_concat("],
+    ["studio_sum(", "T studio_sum("],
+    ["studio_index_of(", "long long studio_index_of("],
+    ["studio_upper(", "inline std::string studio_upper("],
+    ["studio_lower(", "inline std::string studio_lower("],
+    ["studio_trim(", "inline std::string studio_trim("],
+    ["studio_replace(", "inline std::string studio_replace("],
+    ["studio_ends_with(", "inline bool studio_ends_with("],
+    ["studio_to_int(", "inline long long studio_to_int("],
+    ["studio_map_text(", "inline std::string studio_map_text("],
+    ["studio_div(", "inline long long studio_div("],
+    ["studio_mod(", "inline long long studio_mod("],
+    ["studio_repeat(", "inline std::string studio_repeat("],
+    ["studio_read_line(", "inline std::string studio_read_line("],
+    ["studio_split(", "inline std::vector<std::string> studio_split("],
+    ["studio_join(", "inline std::string studio_join("],
+    ["studio_char_code(", "inline long long studio_char_code("],
+    ["studio_finally_guard ", "struct studio_finally_guard {"],
+  ],
+  java: [
+    ["studioAppend(", "static List<Long> studioAppend("],
+    ["studioSort(", "static List<Long> studioSort("],
+    ["studioReverse(", "static List<Long> studioReverse("],
+    ["studioSum(", "static long studioSum("],
+    ["studioConcat(", "static List<Long> studioConcat("],
+    ["studioIndexOf(", "static long studioIndexOf("],
+    ["studioToInt(", "static long studioToInt("],
+    ["studioMap(", "static Map<String, String> studioMap("],
+    ["studioList(", "static String studioList("],
+    ["studioRepeat(", "static String studioRepeat("],
+    ["studioReadLine(", "static String studioReadLine("],
+  ],
+  csharp: [
+    ["StudioAppend(", "static List<int> StudioAppend("],
+    ["StudioSort(", "static List<int> StudioSort("],
+    ["StudioReverse(", "static List<int> StudioReverse("],
+    ["StudioSum(", "static int StudioSum("],
+    ["StudioConcat(", "static List<int> StudioConcat("],
+    ["StudioToLong(", "static long StudioToLong("],
+    ["StudioMapText(", "static string StudioMapText("],
+    ["StudioList(", "static string StudioList<T>("],
+    ["StudioRepeat(", "static string StudioRepeat("],
+  ],
+  go: [
+    ["studioList(", "func studioList[T any]("],
+    ["studioContains(", "func studioContains("],
+    ["studioSum(", "func studioSum("],
+    ["studioIndexOf(", "func studioIndexOf("],
+    ["studioReverse(", "func studioReverse("],
+    ["studioChoose(", "func studioChoose[T any]("],
+    ["studioToInt(", "func studioToInt("],
+    ["studioSort(", "func studioSort("],
+    ["studioReadLine(", "func studioReadLine("],
+  ],
+  rust: [
+    ["studio_list(", "fn studio_list<T: StudioText>("],
+    ["studio_panic_text(", "fn studio_panic_text("],
+    ["studio_map(", "fn studio_map("],
+  ],
+  asm: [
+    ["call __print_int", "__print_int:"],
+    ["call __write", "__write:"],
+    ["call __pow", "__pow:"],
+  ],
   pascal: [
     ["StudioNum(", "function StudioNum("],
     ["StudioMod(", "function StudioMod("],
@@ -497,6 +569,79 @@ function juliaShape(source: string): string | null {
   return depth === 0 ? null : `blocks are off by ${depth} \`end\` line(s)`;
 }
 
+/**
+ * A `case` label holding text. C and C++ case labels must be integer constant
+ * expressions, so a quoted value is a file that cannot compile: the generator
+ * writes a text switch as an if / else-if chain instead.
+ */
+function stringCaseLabel(code: string): string | null {
+  for (const line of withoutComments(code).split("\n")) {
+    if (/^\s*case\b/.test(line) && line.includes('"')) return line.trim();
+  }
+  return null;
+}
+
+/** Net `{` minus `}` on a line, ignoring braces inside quoted text. */
+function braceDelta(line: string): number {
+  let delta = 0;
+  let quote = "";
+  let escaped = false;
+  for (const char of line) {
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === "{") delta += 1;
+    else if (char === "}") delta -= 1;
+  }
+  return delta;
+}
+
+/**
+ * The label and last statement of every `default:` arm, so a target whose arms
+ * fall through can be checked for the break that ends one.
+ *
+ * Brace depth decides where an arm stops, so a block nested inside it does not
+ * end the scan early, and braces inside printed text are not counted.
+ */
+function defaultArms(code: string): { label: string; last: string }[] {
+  const lines = withoutComments(code).split("\n");
+  const arms: { label: string; last: string }[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^\s*default\s*[:{]/.test(lines[index])) continue;
+    let depth = 0;
+    let last = lines[index].trim();
+    for (let next = index + 1; next < lines.length; next += 1) {
+      depth += braceDelta(lines[next]);
+      if (depth < 0) break;
+      if (lines[next].trim()) last = lines[next].trim();
+    }
+    arms.push({ label: lines[index].trim(), last });
+  }
+  return arms;
+}
+
+/**
+ * Targets whose case arms fall through, so each arm needs a jump of its own. Go
+ * and Swift do not fall through and are absent on purpose.
+ */
+const FALLS_THROUGH = new Set<LanguageId>([
+  "c",
+  "cpp",
+  "csharp",
+  "java",
+  "javascript",
+  "typescript",
+  "dart",
+  "powershell",
+]);
+
+/** Targets whose case label must be an integer constant expression. */
+const INTEGER_CASES = new Set<LanguageId>(["c", "cpp", "cilk"]);
+
 /** Paren balance for Lisp forms, ignoring strings and `;` comments. */
 function lispBalanced(code: string): boolean {
   let depth = 0;
@@ -596,6 +741,24 @@ for (const language of LANGUAGE_ORDER) {
       if (code.includes(call) && !code.includes(definition)) {
         failures.push(`${language}/${preset.id}: calls ${call} without defining ${definition}`);
         break;
+      }
+    }
+    if (INTEGER_CASES.has(language)) {
+      const label = stringCaseLabel(code);
+      if (label) {
+        failures.push(
+          `${language}/${preset.id}: the label ${label} holds text, but a case here is an integer constant`,
+        );
+      }
+    }
+    if (FALLS_THROUGH.has(language)) {
+      for (const arm of defaultArms(code)) {
+        if (!/^(?:break|continue|return|throw|goto)\b/.test(arm.last)) {
+          failures.push(
+            `${language}/${preset.id}: the ${arm.label} arm ends with ${arm.last}, so it falls out of the switch`,
+          );
+          break;
+        }
       }
     }
   }

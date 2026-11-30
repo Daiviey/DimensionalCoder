@@ -1,4 +1,4 @@
-import { BaseGenerator, type FunctionParam } from "./base";
+import { BaseGenerator, helperBody, helpersFor, type FunctionParam, type HelperUnit } from "./base";
 import type { LanguageId, PortType } from "../model/types";
 
 /** Escape a string for a GAS `.ascii` directive and measure its byte length. */
@@ -39,58 +39,71 @@ type Frame =
   | { kind: "while"; id: number }
   | { kind: "func"; params: FunctionParam[] };
 
-const HELPERS = [
-  "# ---- runtime helpers ----",
-  "__write:",
-  "    movq $1, %rax          # syscall: write",
-  "    movq $1, %rdi          # stdout",
-  "    syscall",
-  "    ret",
-  "",
-  "__pow:",
-  "    movq $1, %rax          # rax = result",
-  "    testq %rsi, %rsi       # rsi = exponent",
-  "    jle .Lpow_done",
-  ".Lpow_loop:",
-  "    imulq %rdi, %rax",
-  "    decq %rsi",
-  "    jne .Lpow_loop",
-  ".Lpow_done:",
-  "    ret",
-  "",
-  "__print_int:",
-  "    pushq %rbx",
-  "    subq $32, %rsp",
-  "    leaq 31(%rsp), %rbx",
-  "    movb $10, (%rbx)       # trailing newline",
-  "    movq %rdi, %rax",
-  "    xorl %r8d, %r8d",
-  "    testq %rax, %rax",
-  "    jns .Lpi_positive",
-  "    movl $1, %r8d",
-  "    negq %rax",
-  ".Lpi_positive:",
-  "    movq $10, %rcx",
-  ".Lpi_digits:",
-  "    xorl %edx, %edx",
-  "    divq %rcx",
-  "    addb $48, %dl",
-  "    subq $1, %rbx",
-  "    movb %dl, (%rbx)",
-  "    testq %rax, %rax",
-  "    jne .Lpi_digits",
-  "    testl %r8d, %r8d",
-  "    je .Lpi_emit",
-  "    subq $1, %rbx",
-  "    movb $45, (%rbx)",
-  ".Lpi_emit:",
-  "    leaq 32(%rsp), %rdx",
-  "    subq %rbx, %rdx",
-  "    movq %rbx, %rsi",
-  "    call __write",
-  "    addq $32, %rsp",
-  "    popq %rbx",
-  "    ret",
+/** The assembly runtime routines, each written only when the body calls it. */
+const ASM_HELPERS: HelperUnit[] = [
+  [
+    "call __write",
+    [
+      "__write:",
+      "    movq $1, %rax          # syscall: write",
+      "    movq $1, %rdi          # stdout",
+      "    syscall",
+      "    ret",
+    ],
+  ],
+  [
+    "call __pow",
+    [
+      "__pow:",
+      "    movq $1, %rax          # rax = result",
+      "    testq %rsi, %rsi       # rsi = exponent",
+      "    jle .Lpow_done",
+      ".Lpow_loop:",
+      "    imulq %rdi, %rax",
+      "    decq %rsi",
+      "    jne .Lpow_loop",
+      ".Lpow_done:",
+      "    ret",
+    ],
+  ],
+  [
+    "call __print_int",
+    [
+      "__print_int:",
+      "    pushq %rbx",
+      "    subq $32, %rsp",
+      "    leaq 31(%rsp), %rbx",
+      "    movb $10, (%rbx)       # trailing newline",
+      "    movq %rdi, %rax",
+      "    xorl %r8d, %r8d",
+      "    testq %rax, %rax",
+      "    jns .Lpi_positive",
+      "    movl $1, %r8d",
+      "    negq %rax",
+      ".Lpi_positive:",
+      "    movq $10, %rcx",
+      ".Lpi_digits:",
+      "    xorl %edx, %edx",
+      "    divq %rcx",
+      "    addb $48, %dl",
+      "    subq $1, %rbx",
+      "    movb %dl, (%rbx)",
+      "    testq %rax, %rax",
+      "    jne .Lpi_digits",
+      "    testl %r8d, %r8d",
+      "    je .Lpi_emit",
+      "    subq $1, %rbx",
+      "    movb $45, (%rbx)",
+      ".Lpi_emit:",
+      "    leaq 32(%rsp), %rdx",
+      "    subq %rbx, %rdx",
+      "    movq %rbx, %rsi",
+      "    call __write",
+      "    addq $32, %rsp",
+      "    popq %rbx",
+      "    ret",
+    ],
+  ],
 ];
 
 /**
@@ -303,6 +316,7 @@ export class AsmGenerator extends BaseGenerator {
 
   protected wrap(mainLines: string[], funcLines: string[]): string {
     const bss = [...this.slots].flatMap((slot) => [".balign 8", `${slot}:`, "    .quad 0"]);
+    const helpers = helpersFor(helperBody(funcLines, mainLines), ASM_HELPERS);
     return [
       "# DimensionalCoder — x86-64 assembly (GAS syntax, Linux)",
       "# Values travel on the stack; booleans are 0/1; strings are length-prefixed in .rodata.",
@@ -315,8 +329,7 @@ export class AsmGenerator extends BaseGenerator {
       "    syscall",
       "",
       ...this.body(funcLines),
-      ...HELPERS,
-      "",
+      ...(helpers.length ? ["# ---- runtime helpers ----", ...helpers, ""] : []),
       ".section .rodata",
       ...this.rodata,
       "",

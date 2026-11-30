@@ -446,7 +446,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     group: "Control",
     summary: "Run the branch whose Case matches a value.",
     description:
-      "Compares Value with up to three Case values and runs only the first branch that matches, then continues at After; Default runs when nothing matches. Each target writes its own case statement: C, C++, C#, Java, JavaScript, TypeScript and Dart fall through, so every branch is closed with `break;`; Go and Swift do not fall through and get no break; PowerShell uses `value { }` arms. Targets with no case statement are not offered this node, so it never appears as an if/else chain pretending to be a switch.",
+      "Compares Value with up to three Case values and runs only the first branch that matches, then continues at After; Default runs when nothing matches. Each target writes its own case statement: C, C++, C#, Java, JavaScript, TypeScript and Dart fall through, so every branch is closed with `break;`; Go and Swift do not fall through and get no break; PowerShell uses `value { }` arms. C and C++ can only switch on integers, so a text switch there becomes an if / else-if chain of the same equality tests (strcmp in C). Targets with no case statement are not offered this node.",
     inputs: [
       { id: "value", label: "Value", type: "string" },
       { id: "case0", label: "Case 1", type: "string" },

@@ -87,6 +87,42 @@ export function listElementType(raw: string): PortType | undefined {
   return undefined;
 }
 
+/**
+ * One runtime helper: the call that means the generated program uses it, and the
+ * lines that write it.
+ *
+ * Every target used to ship its whole helper library with every file, which put
+ * a hundred lines of list, text and exception scaffolding above a ten-line
+ * graph. A wrapper now asks for the helpers its own body mentions; a helper that
+ * another one calls is pulled in automatically, which is why `studio_list`
+ * brings `studio_item` with it.
+ */
+export type HelperUnit = [call: string, lines: string[]];
+
+/**
+ * The units a body needs, in declaration order, separated by a blank line.
+ *
+ * The call string is a unit's identity and its trigger, so two units never share
+ * one. Scanning repeats until nothing new is found, so a dependency of a
+ * dependency is reached without being listed anywhere.
+ */
+export function helpersFor(body: string, units: HelperUnit[]): string[] {
+  const chosen = new Set<string>();
+  let text = body;
+  for (;;) {
+    const next = units.find(([call]) => !chosen.has(call) && text.includes(call));
+    if (!next) break;
+    chosen.add(next[0]);
+    text += `\n${next[1].join("\n")}`;
+  }
+  return units
+    .filter(([call]) => chosen.has(call))
+    .flatMap(([, lines], index) => (index ? ["", ...lines] : lines));
+}
+
+/** The body text a wrapper decides its helpers from: every statement, in order. */
+export const helperBody = (...parts: string[][]) => parts.flat().join("\n");
+
 const DEFAULT_DESCRIPTIONS: Record<PortType, string> = {
   any: "a default value",
   number: "0",
@@ -108,6 +144,26 @@ const DEFAULT_DESCRIPTIONS: Record<PortType, string> = {
  */
 /** The constructs whose closing token can differ between targets. */
 export type BlockKind = "if" | "while" | "func" | "try" | "with" | "foreach";
+
+/**
+ * A target's own case statement. A target missing from the table is not offered
+ * the Switch node at all, so the generator never writes a stand-in for a
+ * construct the language does not have.
+ */
+export interface SwitchSyntax {
+  header: (value: string) => string;
+  caseLabel: (value: string) => string;
+  defaultLabel: string;
+  close: string;
+  breakStatement: string;
+  /**
+   * Set by a target whose case statement takes integers only (C, C++): a text
+   * switch is written as an if / else-if chain of `switchTest` comparisons.
+   */
+  integerOnly?: boolean;
+  /** How a chain tests text equality; defaults to `value == case`. */
+  switchTest?: (value: string, caseValue: string) => string;
+}
 
 /** One field of an object literal: its key, its value source and that value's type. */
 export interface ObjectEntry {
@@ -909,13 +965,7 @@ export abstract class BaseGenerator implements CodeGenerator {
    * returns null is not offered the Switch node at all, so this generator never
    * writes a plausible-looking stand-in for a construct the language lacks.
    */
-  protected switchSyntax(): {
-    header: (value: string) => string;
-    caseLabel: (value: string) => string;
-    defaultLabel: string;
-    close: string;
-    breakStatement: string;
-  } | null {
+  protected switchSyntax(): SwitchSyntax | null {
     return null;
   }
 
@@ -940,7 +990,7 @@ export abstract class BaseGenerator implements CodeGenerator {
     const node = this.nodeMap.get(nodeId);
     const def = this.def(nodeId);
     if (!node || !def) return undefined;
-    const value = this.inputValue(node, def, "value").value;
+    const { value, type } = this.inputValue(node, def, "value");
     const after = this.execTargets(nodeId, "execOut")[0];
     const syntax = this.switchSyntax();
     if (!syntax) {
@@ -957,6 +1007,18 @@ export abstract class BaseGenerator implements CodeGenerator {
       .filter((entry) => !!entry.start);
     const defaultStart = this.execTargets(nodeId, "execOutDefault")[0];
     const stops = [...branches.map((entry) => entry.start), defaultStart, after];
+
+    // A target whose case statement takes integers only cannot switch on text;
+    // the same equality tests are written as an if / else-if chain instead. The
+    // type of the value or of any case is enough to know a chain is needed.
+    const textCases =
+      type === "string" ||
+      branches.some((branch) => !!branch.value && this.staticType(branch.value) === "string");
+    if (syntax.integerOnly && textCases) {
+      this.emitSwitchChain(depth, lines, visited, value, branches, defaultStart, stops, syntax);
+      return after;
+    }
+
     this.emitLines(lines, depth, syntax.header(value));
     for (const branch of branches) {
       if (!branch.value) {
@@ -987,8 +1049,72 @@ export abstract class BaseGenerator implements CodeGenerator {
     if (lines.length === beforeDefault) {
       this.emitLines(lines, depth + 1, this.emptyBlockStatement());
     }
+    // The last label falls out of the switch, which C# rejects and which leaves
+    // a C++ label without a statement. A branch that already jumped needs none,
+    // and a second `break` after a `return` is unreachable code in Java.
+    if (syntax.breakStatement && !/^(?:break|continue|return|throw|goto)\b/.test(this.lastWritten(lines))) {
+      this.emitLines(lines, depth + 1, syntax.breakStatement);
+    }
     this.emitLines(lines, depth, syntax.close);
     return after;
+  }
+
+  /**
+   * A text switch on a target whose switch takes integers: one `if` per case in
+   * the same order, and the default as the final `else`.
+   */
+  private emitSwitchChain(
+    depth: number,
+    lines: string[],
+    visited: Set<string>,
+    value: string,
+    branches: { value: string | undefined; start: string | undefined }[],
+    defaultStart: string | undefined,
+    stops: (string | undefined)[],
+    syntax: SwitchSyntax,
+  ): void {
+    const equal = syntax.switchTest ?? ((a: string, b: string) => `${a} == ${b}`);
+    let opened = false;
+    for (const branch of branches) {
+      if (!branch.value) {
+        this.warn(
+          "A Switch branch is connected to an exec pin but has no Case value to compare against; that branch was dropped.",
+        );
+        continue;
+      }
+      const test = equal(value, this.expr(branch.value));
+      this.emitLines(lines, depth, opened ? `} else if (${test}) {` : `if (${test}) {`);
+      opened = true;
+      const before = lines.length;
+      // A branch must not stop at its own entry pin, or its body never runs.
+      this.emitBranch(
+        branch.start,
+        depth + 1,
+        lines,
+        visited,
+        stops.filter((id) => id !== branch.start),
+      );
+      if (lines.length === before) this.emitLines(lines, depth + 1, this.emptyBlockStatement());
+    }
+    if (!defaultStart) {
+      if (opened) this.emitLines(lines, depth, "}");
+      return;
+    }
+    if (opened) this.emitLines(lines, depth, "} else {");
+    const inner = opened ? depth + 1 : depth;
+    const before = lines.length;
+    this.emitBranch(defaultStart, inner, lines, visited, stops.filter((id) => id !== defaultStart));
+    if (lines.length === before) this.emitLines(lines, inner, this.emptyBlockStatement());
+    if (opened) this.emitLines(lines, depth, "}");
+  }
+
+  /** The last line that was actually written, trimmed; "" when nothing was. */
+  private lastWritten(lines: string[]): string {
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      const text = lines[index].trim();
+      if (text) return text;
+    }
+    return "";
   }
 
   private emitIf(

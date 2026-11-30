@@ -1,8 +1,12 @@
 import {
   BaseGenerator,
+  helperBody,
+  helpersFor,
   listElementType,
   type FunctionParam,
+  type HelperUnit,
   type ObjectEntry,
+  type SwitchSyntax,
 } from "./base";
 import type { BlueprintEdge, BlueprintNode, LanguageId, PortType } from "../model/types";
 
@@ -156,18 +160,7 @@ const rustType = (t: PortType | "void"): string =>
  * with `break;`; Go and Swift do not fall through, and PowerShell's arms are
  * `value { ... }` blocks that do fall through until told to break.
  */
-const SWITCH_SYNTAX: Partial<
-  Record<
-    LanguageId,
-    {
-      header: (value: string) => string;
-      caseLabel: (value: string) => string;
-      defaultLabel: string;
-      close: string;
-      breakStatement: string;
-    }
-  >
-> = {};
+const SWITCH_SYNTAX: Partial<Record<LanguageId, SwitchSyntax>> = {};
 for (const id of ["c", "cpp", "csharp", "java", "javascript", "typescript", "dart"] as LanguageId[]) {
   SWITCH_SYNTAX[id] = {
     header: (value) => `switch (${value}) {`,
@@ -175,6 +168,11 @@ for (const id of ["c", "cpp", "csharp", "java", "javascript", "typescript", "dar
     defaultLabel: "default:",
     close: "}",
     breakStatement: "break;",
+    // C and C++ case labels are integer constants, so text is a chain instead.
+    integerOnly: id === "c" || id === "cpp",
+    // C has no `==` for text: its chain compares with strcmp (`string.h` is
+    // part of every C file's fixed header).
+    switchTest: id === "c" ? (value, caseValue) => `strcmp(${value}, ${caseValue}) == 0` : undefined,
   };
 }
 for (const id of ["go", "swift"] as LanguageId[]) {
@@ -630,273 +628,478 @@ const nativeCatch = (type: string, fallback: string) =>
 const asText = (entry: ObjectEntry, convert: (value: string) => string) =>
   entry.type === "string" || entry.type === "any" ? entry.value : convert(entry.value);
 
-/** Expression-form helpers so list and string operations stay side-effect free. */
 /**
- * Text helpers: split, join, repeat, a character code and one line of input.
- * They ship with the C++ wrapper because the target has no library call that
- * returns a container of text, and a header-only helper keeps the file movable.
+ * C++ text helpers: split, join, repeat, a character code and one line of
+ * input. The target has no library call that returns a container of text, and a
+ * header-only helper keeps the file movable.
  */
-const CPP_TEXT_HELPERS = [
-  "// ---- text helpers: split, join, repeat and character codes ----",
-  "inline std::string studio_repeat(const std::string& text, long long times) {",
-  "    std::string out;",
-  "    for (long long i = 0; i < times; i += 1) out += text;",
-  "    return out;",
-  "}",
-  "inline std::string studio_read_line() {",
-  "    std::string line;",
-  "    std::getline(std::cin, line);",
-  "    return line;",
-  "}",
-  "inline std::vector<std::string> studio_split(const std::string& text, const std::string& sep) {",
-  "    std::vector<std::string> out;",
-  "    if (sep.empty()) { out.push_back(text); return out; }",
-  "    size_t at = 0;",
-  "    while (true) {",
-  "        const size_t found = text.find(sep, at);",
-  "        if (found == std::string::npos) { out.push_back(text.substr(at)); break; }",
-  "        out.push_back(text.substr(at, found - at));",
-  "        at = found + sep.size();",
-  "    }",
-  "    return out;",
-  "}",
-  "inline std::string studio_join(const std::vector<std::string>& items, const std::string& sep) {",
-  "    std::string out;",
-  "    for (size_t i = 0; i < items.size(); i += 1) {",
-  "        if (i) out += sep;",
-  "        out += items[i];",
-  "    }",
-  "    return out;",
-  "}",
-  "inline long long studio_char_code(const std::string& text, long long index) {",
-  "    if (index < 0 || index >= static_cast<long long>(text.size())) return 0;",
-  "    return static_cast<unsigned char>(text[static_cast<size_t>(index)]);",
-  "}",
+const CPP_TEXT_HELPERS: HelperUnit[] = [
+  [
+    "studio_repeat(",
+    [
+      "inline std::string studio_repeat(const std::string& text, long long times) {",
+      "    std::string out;",
+      "    for (long long i = 0; i < times; i += 1) out += text;",
+      "    return out;",
+      "}",
+    ],
+  ],
+  [
+    "studio_read_line(",
+    [
+      "inline std::string studio_read_line() {",
+      "    std::string line;",
+      "    std::getline(std::cin, line);",
+      "    return line;",
+      "}",
+    ],
+  ],
+  [
+    "studio_split(",
+    [
+      "inline std::vector<std::string> studio_split(const std::string& text, const std::string& sep) {",
+      "    std::vector<std::string> out;",
+      "    if (sep.empty()) { out.push_back(text); return out; }",
+      "    size_t at = 0;",
+      "    while (true) {",
+      "        const size_t found = text.find(sep, at);",
+      "        if (found == std::string::npos) { out.push_back(text.substr(at)); break; }",
+      "        out.push_back(text.substr(at, found - at));",
+      "        at = found + sep.size();",
+      "    }",
+      "    return out;",
+      "}",
+    ],
+  ],
+  [
+    "studio_join(",
+    [
+      "inline std::string studio_join(const std::vector<std::string>& items, const std::string& sep) {",
+      "    std::string out;",
+      "    for (size_t i = 0; i < items.size(); i += 1) {",
+      "        if (i) out += sep;",
+      "        out += items[i];",
+      "    }",
+      "    return out;",
+      "}",
+    ],
+  ],
+  [
+    "studio_char_code(",
+    [
+      "inline long long studio_char_code(const std::string& text, long long index) {",
+      "    if (index < 0 || index >= static_cast<long long>(text.size())) return 0;",
+      "    return static_cast<unsigned char>(text[static_cast<size_t>(index)]);",
+      "}",
+    ],
+  ],
 ];
-
-const CPP_HELPERS = [
-  "// ---- studio runtime helpers (list and string operations) ----",
-  "inline std::string studio_item(const std::string& value) {",
-  '    return "\'" + value + "\'";',
-  "}",
-  "template <class T>",
-  "std::string studio_item(const T& value) {",
-  "    std::ostringstream out;",
-  "    out << value;",
-  "    return out.str();",
-  "}",
-  "// Python prints a list as [1, 2, 3] and quotes its text; this matches it.",
-  "template <class T>",
-  "std::string studio_list(const std::vector<T>& values) {",
-  '    std::string out = "[";',
-  "    for (size_t i = 0; i < values.size(); ++i) {",
-  '        if (i > 0) out += ", ";',
-  "        out += studio_item(values[i]);",
-  "    }",
-  '    return out + "]";',
-  "}",
-  "template <class T>",
-  "std::vector<T> studio_append(std::vector<T> v, T value) {",
-  "    v.push_back(value);",
-  "    return v;",
-  "}",
-  "template <class T>",
-  "std::vector<T> studio_sort(std::vector<T> v) {",
-  "    std::sort(v.begin(), v.end());",
-  "    return v;",
-  "}",
-  "template <class T>",
-  "std::vector<T> studio_reverse(std::vector<T> v) {",
-  "    std::reverse(v.begin(), v.end());",
-  "    return v;",
-  "}",
-  "template <class T>",
-  "std::vector<T> studio_concat(std::vector<T> a, const std::vector<T>& b) {",
-  "    a.insert(a.end(), b.begin(), b.end());",
-  "    return a;",
-  "}",
-  "template <class T>",
-  "T studio_sum(const std::vector<T>& v) {",
-  "    T total{};",
-  "    for (const auto& item : v) total += item;",
-  "    return total;",
-  "}",
-  "template <class T>",
-  "long long studio_index_of(const std::vector<T>& v, T value) {",
-  "    for (size_t i = 0; i < v.size(); ++i) if (v[i] == value) return static_cast<long long>(i);",
-  "    return -1;",
-  "}",
-  "inline std::string studio_upper(std::string s) {",
-  "    for (auto& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));",
-  "    return s;",
-  "}",
-  "inline std::string studio_lower(std::string s) {",
-  "    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));",
-  "    return s;",
-  "}",
-  "inline std::string studio_trim(std::string s) {",
-  '    const auto first = s.find_first_not_of(" \\t\\n\\r");',
-  '    if (first == std::string::npos) return "";',
-  '    const auto last = s.find_last_not_of(" \\t\\n\\r");',
-  "    return s.substr(first, last - first + 1);",
-  "}",
-  "inline std::string studio_replace(std::string s, const std::string& from, const std::string& to) {",
-  "    if (from.empty()) return s;",
-  "    size_t at = 0;",
-  "    while ((at = s.find(from, at)) != std::string::npos) {",
-  "        s.replace(at, from.size(), to);",
-  "        at += to.size();",
-  "    }",
-  "    return s;",
-  "}",
-  "inline bool studio_ends_with(const std::string& s, const std::string& suffix) {",
-  "    return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;",
-  "}",
-  "inline long long studio_to_int(const std::string& s) {",
-  "    try { return std::stoll(s); } catch (...) { return 0; }",
-  "}",
-  "inline std::string studio_map_text(const std::map<std::string, std::string>& m) {",
-  '    std::string out = "{";',
-  "    bool first = true;",
-  "    for (const auto& entry : m) {",
-  '        if (!first) out += ", ";',
-  '        out += entry.first + "=" + entry.second;',
-  "        first = false;",
-  "    }",
-  '    return out + "}";',
-  "}",
-  "// Integer division by zero is undefined behavior in C++ (the process dies),",
-  "// while Python raises and a Try node is expected to catch it.",
-  "inline long long studio_div(long long a, long long b) {",
-  '    if (b == 0) throw std::runtime_error("division by zero");',
-  "    return a / b;",
-  "}",
-  "inline long long studio_mod(long long a, long long b) {",
-  '    if (b == 0) throw std::runtime_error("division by zero");',
-  "    return a % b;",
-  "}",
-  "// ---- studio finally guard: C++ has no finally keyword ----",
-  "struct studio_finally_guard {",
-  "    std::function<void()> action;",
-  "    explicit studio_finally_guard(std::function<void()> run) : action(std::move(run)) {}",
-  "    ~studio_finally_guard() { action(); }",
-  "    studio_finally_guard(const studio_finally_guard&) = delete;",
-  "    studio_finally_guard& operator=(const studio_finally_guard&) = delete;",
-  "};",
-];
-
-/** C# has no repeat call that keeps a text argument, so the loop is written once. */
-const CS_TEXT_HELPERS = [
-  "// ---- text helpers: repeat ----",
-  "static string StudioRepeat(string text, long times) {",
-  '    var out_ = "";',
-  "    for (long i = 0; i < times; i += 1) out_ += text;",
-  "    return out_;",
-  "}",
-];
-
-const CS_HELPERS = [
-  "static List<int> StudioAppend(List<int> v, int value) { var copy = new List<int>(v); copy.Add(value); return copy; }",
-  "static List<int> StudioSort(List<int> v) { var copy = new List<int>(v); copy.Sort(); return copy; }",
-  "static List<int> StudioReverse(List<int> v) { var copy = new List<int>(v); copy.Reverse(); return copy; }",
-  "static int StudioSum(List<int> v) { var total = 0; foreach (var item in v) total += item; return total; }",
-  "static List<int> StudioConcat(List<int> a, List<int> b) { var copy = new List<int>(a); copy.AddRange(b); return copy; }",
-  "static long StudioToLong(string s) { long n; return long.TryParse(s.Trim(), out n) ? n : 0; }",
-  'static string StudioMapText(Dictionary<string, string> m) { var parts = new List<string>(); foreach (var entry in m) parts.Add(entry.Key + "=" + entry.Value); return "{" + string.Join(", ", parts) + "}"; }',
-  'static string StudioList<T>(List<T> v) { var parts = new List<string>(); foreach (var item in v) parts.Add(item is string s ? "\'" + s + "\'" : (item is null ? "null" : item.ToString())); return "[" + string.Join(", ", parts) + "]"; }',
+/**
+ * C++ list and string helpers. studio_list formats its items through
+ * studio_item, so the two are one unit: neither is useful without the other.
+ */
+const CPP_HELPERS: HelperUnit[] = [
+  [
+    "studio_list(",
+    [
+      "inline std::string studio_item(const std::string& value) {",
+      '    return "\'" + value + "\'";',
+      "}",
+      "template <class T>",
+      "std::string studio_item(const T& value) {",
+      "    std::ostringstream out;",
+      "    out << value;",
+      "    return out.str();",
+      "}",
+      "// Python prints a list as [1, 2, 3] and quotes its text; this matches it.",
+      "template <class T>",
+      "std::string studio_list(const std::vector<T>& values) {",
+      '    std::string out = "[";',
+      "    for (size_t i = 0; i < values.size(); ++i) {",
+      '        if (i > 0) out += ", ";',
+      "        out += studio_item(values[i]);",
+      "    }",
+      '    return out + "]";',
+      "}",
+    ],
+  ],
+  [
+    "studio_append(",
+    [
+      "template <class T>",
+      "std::vector<T> studio_append(std::vector<T> v, T value) {",
+      "    v.push_back(value);",
+      "    return v;",
+      "}",
+    ],
+  ],
+  [
+    "studio_sort(",
+    [
+      "template <class T>",
+      "std::vector<T> studio_sort(std::vector<T> v) {",
+      "    std::sort(v.begin(), v.end());",
+      "    return v;",
+      "}",
+    ],
+  ],
+  [
+    "studio_reverse(",
+    [
+      "template <class T>",
+      "std::vector<T> studio_reverse(std::vector<T> v) {",
+      "    std::reverse(v.begin(), v.end());",
+      "    return v;",
+      "}",
+    ],
+  ],
+  [
+    "studio_concat(",
+    [
+      "template <class T>",
+      "std::vector<T> studio_concat(std::vector<T> a, const std::vector<T>& b) {",
+      "    a.insert(a.end(), b.begin(), b.end());",
+      "    return a;",
+      "}",
+    ],
+  ],
+  [
+    "studio_sum(",
+    [
+      "template <class T>",
+      "T studio_sum(const std::vector<T>& v) {",
+      "    T total{};",
+      "    for (const auto& item : v) total += item;",
+      "    return total;",
+      "}",
+    ],
+  ],
+  [
+    "studio_index_of(",
+    [
+      "template <class T>",
+      "long long studio_index_of(const std::vector<T>& v, T value) {",
+      "    for (size_t i = 0; i < v.size(); ++i) if (v[i] == value) return static_cast<long long>(i);",
+      "    return -1;",
+      "}",
+    ],
+  ],
+  [
+    "studio_upper(",
+    [
+      "inline std::string studio_upper(std::string s) {",
+      "    for (auto& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));",
+      "    return s;",
+      "}",
+    ],
+  ],
+  [
+    "studio_lower(",
+    [
+      "inline std::string studio_lower(std::string s) {",
+      "    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));",
+      "    return s;",
+      "}",
+    ],
+  ],
+  [
+    "studio_trim(",
+    [
+      "inline std::string studio_trim(std::string s) {",
+      '    const auto first = s.find_first_not_of(" \\t\\n\\r");',
+      '    if (first == std::string::npos) return "";',
+      '    const auto last = s.find_last_not_of(" \\t\\n\\r");',
+      "    return s.substr(first, last - first + 1);",
+      "}",
+    ],
+  ],
+  [
+    "studio_replace(",
+    [
+      "inline std::string studio_replace(std::string s, const std::string& from, const std::string& to) {",
+      "    if (from.empty()) return s;",
+      "    size_t at = 0;",
+      "    while ((at = s.find(from, at)) != std::string::npos) {",
+      "        s.replace(at, from.size(), to);",
+      "        at += to.size();",
+      "    }",
+      "    return s;",
+      "}",
+    ],
+  ],
+  [
+    "studio_ends_with(",
+    [
+      "inline bool studio_ends_with(const std::string& s, const std::string& suffix) {",
+      "    return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;",
+      "}",
+    ],
+  ],
+  [
+    "studio_to_int(",
+    [
+      "inline long long studio_to_int(const std::string& s) {",
+      "    try { return std::stoll(s); } catch (...) { return 0; }",
+      "}",
+    ],
+  ],
+  [
+    "studio_map_text(",
+    [
+      "inline std::string studio_map_text(const std::map<std::string, std::string>& m) {",
+      '    std::string out = "{";',
+      "    bool first = true;",
+      "    for (const auto& entry : m) {",
+      '        if (!first) out += ", ";',
+      '        out += entry.first + "=" + entry.second;',
+      "        first = false;",
+      "    }",
+      '    return out + "}";',
+      "}",
+    ],
+  ],
+  [
+    "studio_div(",
+    [
+      "// Integer division by zero is undefined behavior in C++ (the process dies),",
+      "// while Python raises and a Try node is expected to catch it.",
+      "inline long long studio_div(long long a, long long b) {",
+      '    if (b == 0) throw std::runtime_error("division by zero");',
+      "    return a / b;",
+      "}",
+    ],
+  ],
+  [
+    "studio_mod(",
+    [
+      "inline long long studio_mod(long long a, long long b) {",
+      '    if (b == 0) throw std::runtime_error("division by zero");',
+      "    return a % b;",
+      "}",
+    ],
+  ],
+  [
+    "studio_finally_guard",
+    [
+      "// ---- studio finally guard: C++ has no finally keyword ----",
+      "struct studio_finally_guard {",
+      "    std::function<void()> action;",
+      "    explicit studio_finally_guard(std::function<void()> run) : action(std::move(run)) {}",
+      "    ~studio_finally_guard() { action(); }",
+      "    studio_finally_guard(const studio_finally_guard&) = delete;",
+      "    studio_finally_guard& operator=(const studio_finally_guard&) = delete;",
+      "};",
+    ],
+  ],
 ];
 
 /**
- * Go reads a line through a buffered reader. The helper is included only when
- * an input node asked for it, so a program without input keeps its imports.
+ * The standard headers a file needs, decided by the `std::` names it writes.
+ * An Import node's own directives are written above these, so a package the
+ * graph named keeps its header even when the body never spells it out.
  */
-const GO_READ_HELPER = [
-  "func studioReadLine() string {",
-  "    reader := bufio.NewReader(os.Stdin)",
-  "    line, _ := reader.ReadString('\\n')",
-  "    return strings.TrimSpace(line)",
-  "}",
-  "",
+const CPP_INCLUDES: [line: string, needs: string[]][] = [
+  [
+    "#include <algorithm>",
+    ["std::sort(", "std::reverse(", "std::find", "std::min(", "std::max(", "std::clamp("],
+  ],
+  ["#include <cctype>", ["std::toupper(", "std::tolower("]],
+  [
+    "#include <cmath>",
+    ["std::ceil(", "std::floor(", "std::round(", "std::sqrt(", "std::pow(", "std::fabs("],
+  ],
+  ["#include <cstdlib>", ["std::abs(", "std::exit"]],
+  ["#include <exception>", ["std::exception"]],
+  ["#include <functional>", ["std::function<"]],
+  ["#include <iostream>", ["std::cout", "std::cerr", "std::cin", "std::endl"]],
+  ["#include <map>", ["std::map<"]],
+  ["#include <sstream>", ["std::ostringstream"]],
+  ["#include <stdexcept>", ["std::runtime_error"]],
+  ["#include <string>", ["std::string", "std::getline", "std::stoll", "std::to_string"]],
+  ["#include <utility>", ["std::move("]],
+  ["#include <vector>", ["std::vector"]],
 ];
 
-const GO_HELPERS = [
-  // fmt prints a slice as [1 2 3]; Python prints [1, 2, 3] and quotes its text,
-  // so a list print is formatted here instead of left to fmt.
-  "func studioList[T any](v []T) string {",
-  '    out := "["',
-  "    for i, item := range v {",
-  "        if i > 0 {",
-  '            out += ", "',
-  "        }",
-  "        if text, ok := any(item).(string); ok {",
-  '            out += "\'" + text + "\'"',
-  "        } else {",
-  "            out += fmt.Sprint(item)",
-  "        }",
-  "    }",
-  '    return out + "]"',
-  "}",
-  "",
-  "func studioContains(v []int, value int) bool {",
-  "    for _, item := range v {",
-  "        if item == value {",
-  "            return true",
-  "        }",
-  "    }",
-  "    return false",
-  "}",
-  "",
-  "func studioSum(v []int) int {",
-  "    total := 0",
-  "    for _, item := range v {",
-  "        total += item",
-  "    }",
-  "    return total",
-  "}",
-  "",
-  "func studioIndexOf(v []int, value int) int {",
-  "    for i, item := range v {",
-  "        if item == value {",
-  "            return i",
-  "        }",
-  "    }",
-  "    return -1",
-  "}",
-  "",
-  "func studioReverse(v []int) []int {",
-  "    out := append([]int{}, v...)",
-  "    for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {",
-  "        out[i], out[j] = out[j], out[i]",
-  "    }",
-  "    return out",
-  "}",
-  "",
-  "// Go has no ternary operator, so Choose is a generic two-arm helper.",
-  "func studioChoose[T any](condition bool, a T, b T) T {",
-  "    if condition {",
-  "        return a",
-  "    }",
-  "    return b",
-  "}",
-  "",
-  "func studioToInt(s string) int {",
-  "    n, err := strconv.Atoi(s)",
-  "    if err != nil {",
-  "        return 0",
-  "    }",
-  "    return n",
-  "}",
+const CS_HELPERS: HelperUnit[] = [
+  [
+    "StudioAppend(",
+    [
+      "static List<int> StudioAppend(List<int> v, int value) { var copy = new List<int>(v); copy.Add(value); return copy; }",
+    ],
+  ],
+  [
+    "StudioSort(",
+    ["static List<int> StudioSort(List<int> v) { var copy = new List<int>(v); copy.Sort(); return copy; }"],
+  ],
+  [
+    "StudioReverse(",
+    [
+      "static List<int> StudioReverse(List<int> v) { var copy = new List<int>(v); copy.Reverse(); return copy; }",
+    ],
+  ],
+  [
+    "StudioSum(",
+    ["static int StudioSum(List<int> v) { var total = 0; foreach (var item in v) total += item; return total; }"],
+  ],
+  [
+    "StudioConcat(",
+    [
+      "static List<int> StudioConcat(List<int> a, List<int> b) { var copy = new List<int>(a); copy.AddRange(b); return copy; }",
+    ],
+  ],
+  [
+    "StudioToLong(",
+    ["static long StudioToLong(string s) { long n; return long.TryParse(s.Trim(), out n) ? n : 0; }"],
+  ],
+  [
+    "StudioMapText(",
+    [
+      'static string StudioMapText(Dictionary<string, string> m) { var parts = new List<string>(); foreach (var entry in m) parts.Add(entry.Key + "=" + entry.Value); return "{" + string.Join(", ", parts) + "}"; }',
+    ],
+  ],
+  [
+    "StudioList(",
+    [
+      'static string StudioList<T>(List<T> v) { var parts = new List<string>(); foreach (var item in v) parts.Add(item is string s ? "\'" + s + "\'" : (item is null ? "null" : item.ToString())); return "[" + string.Join(", ", parts) + "]"; }',
+    ],
+  ],
+  // C# has no repeat call that keeps a text argument, so the loop is written once.
+  [
+    "StudioRepeat(",
+    [
+      "static string StudioRepeat(string text, long times) {",
+      '    var out_ = "";',
+      "    for (long i = 0; i < times; i += 1) out_ += text;",
+      "    return out_;",
+      "}",
+    ],
+  ],
+];
+/** The packages a Go program's body or helpers name, so imports follow the code. */
+const GO_PACKAGES: [needle: string, pkg: string][] = [
+  ["fmt.", "fmt"],
+  ["strconv.", "strconv"],
+  ["sort.", "sort"],
+  ["bufio.", "bufio"],
+  ["strings.", "strings"],
+  ["os.", "os"],
 ];
 
-const GO_SORT_HELPER = [
-  "",
-  "func studioSort(v []int) []int {",
-  "    out := append([]int{}, v...)",
-  "    sort.Ints(out)",
-  "    return out",
-  "}",
+const GO_HELPERS: HelperUnit[] = [
+  [
+    "studioList(",
+    [
+      "func studioList[T any](v []T) string {",
+      '    out := "["',
+      "    for i, item := range v {",
+      "        if i > 0 {",
+      '            out += ", "',
+      "        }",
+      "        if text, ok := any(item).(string); ok {",
+      '            out += "\'" + text + "\'"',
+      "        } else {",
+      "            out += fmt.Sprint(item)",
+      "        }",
+      "    }",
+      '    return out + "]"',
+      "}",
+    ],
+  ],
+  [
+    "studioContains(",
+    [
+      "func studioContains(v []int, value int) bool {",
+      "    for _, item := range v {",
+      "        if item == value {",
+      "            return true",
+      "        }",
+      "    }",
+      "    return false",
+      "}",
+    ],
+  ],
+  [
+    "studioSum(",
+    [
+      "func studioSum(v []int) int {",
+      "    total := 0",
+      "    for _, item := range v {",
+      "        total += item",
+      "    }",
+      "    return total",
+      "}",
+    ],
+  ],
+  [
+    "studioIndexOf(",
+    [
+      "func studioIndexOf(v []int, value int) int {",
+      "    for i, item := range v {",
+      "        if item == value {",
+      "            return i",
+      "        }",
+      "    }",
+      "    return -1",
+      "}",
+    ],
+  ],
+  [
+    "studioReverse(",
+    [
+      "func studioReverse(v []int) []int {",
+      "    out := append([]int{}, v...)",
+      "    for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {",
+      "        out[i], out[j] = out[j], out[i]",
+      "    }",
+      "    return out",
+      "}",
+    ],
+  ],
+  [
+    "studioChoose(",
+    [
+      "// Go has no ternary operator, so Choose is a generic two-arm helper.",
+      "func studioChoose[T any](condition bool, a T, b T) T {",
+      "    if condition {",
+      "        return a",
+      "    }",
+      "    return b",
+      "}",
+    ],
+  ],
+  [
+    "studioToInt(",
+    [
+      "func studioToInt(s string) int {",
+      "    n, err := strconv.Atoi(s)",
+      "    if err != nil {",
+      "        return 0",
+      "    }",
+      "    return n",
+      "}",
+    ],
+  ],
+  [
+    "studioSort(",
+    [
+      "func studioSort(v []int) []int {",
+      "    out := append([]int{}, v...)",
+      "    sort.Ints(out)",
+      "    return out",
+      "}",
+    ],
+  ],
+  [
+    "studioReadLine(",
+    [
+      "func studioReadLine() string {",
+      "    reader := bufio.NewReader(os.Stdin)",
+      "    line, _ := reader.ReadString('\\n')",
+      "    return strings.TrimSpace(line)",
+      "}",
+    ],
+  ],
 ];
-
 /** Java has no type inference on older JDKs, so declarations need a real type. */
 const javaType = (t: PortType | "void"): string => {
   switch (t) {
@@ -927,74 +1130,132 @@ const javaListItems = (raw: string) =>
  * Java 8 has no `String.repeat`, and a fresh Scanner per read would swallow
  * buffered input, so both live in the runtime class as one shared helper.
  */
-const JAVA_TEXT_HELPERS = [
-  "// ---- text helpers: repeat and standard input ----",
-  "static String studioRepeat(String text, long times) {",
-  "    StringBuilder out = new StringBuilder();",
-  "    for (long i = 0; i < times; i += 1) out.append(text);",
-  "    return out.toString();",
-  "}",
-  "static Scanner STUDIO_INPUT = null;",
-  "static String studioReadLine() {",
-  "    if (STUDIO_INPUT == null) STUDIO_INPUT = new Scanner(System.in);",
-  '    return STUDIO_INPUT.hasNextLine() ? STUDIO_INPUT.nextLine() : "";',
-  "}",
-];
-
-const JAVA_HELPERS = [
-  "static List<Long> studioAppend(List<Long> v, long value) { List<Long> copy = new ArrayList<>(v); copy.add(value); return copy; }",
-  "static List<Long> studioSort(List<Long> v) { List<Long> copy = new ArrayList<>(v); Collections.sort(copy); return copy; }",
-  "static List<Long> studioReverse(List<Long> v) { List<Long> copy = new ArrayList<>(v); Collections.reverse(copy); return copy; }",
-  "static long studioSum(List<Long> v) { long total = 0; for (long item : v) total += item; return total; }",
-  "static List<Long> studioConcat(List<Long> a, List<Long> b) { List<Long> copy = new ArrayList<>(a); copy.addAll(b); return copy; }",
-  "static long studioIndexOf(List<Long> v, long value) { return v.indexOf(value); }",
-  "static long studioToInt(String s) { try { return Long.parseLong(s.trim()); } catch (Exception e) { return 0; } }",
-  "static Map<String, String> studioMap(Object... pairs) { Map<String, String> map = new LinkedHashMap<>(); for (int i = 0; i + 1 < pairs.length; i += 2) { map.put(String.valueOf(pairs[i]), String.valueOf(pairs[i + 1])); } return map; }",
-  'static String studioList(List<?> v) { StringBuilder out = new StringBuilder("["); for (int i = 0; i < v.size(); i++) { if (i > 0) out.append(", "); Object item = v.get(i); out.append(item instanceof String ? "\'" + item + "\'" : String.valueOf(item)); } return out.append("]").toString(); }',
+const JAVA_HELPERS: HelperUnit[] = [
+  [
+    "studioAppend(",
+    [
+      "static List<Long> studioAppend(List<Long> v, long value) { List<Long> copy = new ArrayList<>(v); copy.add(value); return copy; }",
+    ],
+  ],
+  [
+    "studioSort(",
+    [
+      "static List<Long> studioSort(List<Long> v) { List<Long> copy = new ArrayList<>(v); Collections.sort(copy); return copy; }",
+    ],
+  ],
+  [
+    "studioReverse(",
+    [
+      "static List<Long> studioReverse(List<Long> v) { List<Long> copy = new ArrayList<>(v); Collections.reverse(copy); return copy; }",
+    ],
+  ],
+  [
+    "studioSum(",
+    ["static long studioSum(List<Long> v) { long total = 0; for (long item : v) total += item; return total; }"],
+  ],
+  [
+    "studioConcat(",
+    [
+      "static List<Long> studioConcat(List<Long> a, List<Long> b) { List<Long> copy = new ArrayList<>(a); copy.addAll(b); return copy; }",
+    ],
+  ],
+  [
+    "studioIndexOf(",
+    ["static long studioIndexOf(List<Long> v, long value) { return v.indexOf(value); }"],
+  ],
+  [
+    "studioToInt(",
+    ["static long studioToInt(String s) { try { return Long.parseLong(s.trim()); } catch (Exception e) { return 0; } }"],
+  ],
+  [
+    "studioMap(",
+    [
+      'static Map<String, String> studioMap(Object... pairs) { Map<String, String> map = new LinkedHashMap<>(); for (int i = 0; i + 1 < pairs.length; i += 2) { map.put(String.valueOf(pairs[i]), String.valueOf(pairs[i + 1])); } return map; }',
+    ],
+  ],
+  [
+    "studioList(",
+    [
+      'static String studioList(List<?> v) { StringBuilder out = new StringBuilder("["); for (int i = 0; i < v.size(); i++) { if (i > 0) out.append(", "); Object item = v.get(i); out.append(item instanceof String ? "\'" + item + "\'" : String.valueOf(item)); } return out.append("]").toString(); }',
+    ],
+  ],
+  [
+    "studioRepeat(",
+    [
+      "static String studioRepeat(String text, long times) {",
+      "    StringBuilder out = new StringBuilder();",
+      "    for (long i = 0; i < times; i += 1) out.append(text);",
+      "    return out.toString();",
+      "}",
+    ],
+  ],
+  [
+    "studioReadLine(",
+    [
+      "static Scanner STUDIO_INPUT = null;",
+      "static String studioReadLine() {",
+      "    if (STUDIO_INPUT == null) STUDIO_INPUT = new Scanner(System.in);",
+      '    return STUDIO_INPUT.hasNextLine() ? STUDIO_INPUT.nextLine() : "";',
+      "}",
+    ],
+  ],
 ];
 
 /** Rust has no map literal, so an Object node becomes one call. */
-const RUST_HELPERS = [
-  "/// Text as Python prints it: a string keeps its quotes inside a list.",
-  "trait StudioText {",
-  "    fn studio_text(&self) -> String;",
-  "}",
-  "impl StudioText for i64 {",
-  "    fn studio_text(&self) -> String { self.to_string() }",
-  "}",
-  "impl StudioText for bool {",
-  "    fn studio_text(&self) -> String { self.to_string() }",
-  "}",
-  "impl StudioText for String {",
-  '    fn studio_text(&self) -> String { format!("\'{}\'", self) }',
-  "}",
-  "fn studio_list<T: StudioText>(v: &[T]) -> String {",
-  '    let mut out = String::from("[");',
-  "    for (index, item) in v.iter().enumerate() {",
-  '        if index > 0 { out.push_str(", "); }',
-  "        out.push_str(&item.studio_text());",
-  "    }",
-  "    out.push(']');",
-  "    out",
-  "}",
-  "",
-  "fn studio_panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {",,
-  "    if let Some(text) = payload.downcast_ref::<&str>() {",
-  "        return text.to_string();",
-  "    }",
-  "    if let Some(text) = payload.downcast_ref::<String>() {",
-  "        return text.clone();",
-  "    }",
-  '    String::from("error")',
-  "}",
-  "",
-  "fn studio_map(pairs: &[(&str, String)]) -> std::collections::HashMap<String, String> {",
-  "    let mut map = std::collections::HashMap::new();",
-  "    for (key, value) in pairs {",
-  "        map.insert(key.to_string(), value.clone());",
-  "    }",
-  "    map",
-  "}",
+const RUST_HELPERS: HelperUnit[] = [
+  [
+    "studio_list(",
+    [
+      "/// Text as Python prints it: a string keeps its quotes inside a list.",
+      "trait StudioText {",
+      "    fn studio_text(&self) -> String;",
+      "}",
+      "impl StudioText for i64 {",
+      "    fn studio_text(&self) -> String { self.to_string() }",
+      "}",
+      "impl StudioText for bool {",
+      "    fn studio_text(&self) -> String { self.to_string() }",
+      "}",
+      "impl StudioText for String {",
+      '    fn studio_text(&self) -> String { format!("\'{}\'", self) }',
+      "}",
+      "fn studio_list<T: StudioText>(v: &[T]) -> String {",
+      '    let mut out = String::from("[");',
+      "    for (index, item) in v.iter().enumerate() {",
+      '        if index > 0 { out.push_str(", "); }',
+      "        out.push_str(&item.studio_text());",
+      "    }",
+      "    out.push(']');",
+      "    out",
+      "}",
+    ],
+  ],
+  [
+    "studio_panic_text(",
+    [
+      "fn studio_panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {",
+      "    if let Some(text) = payload.downcast_ref::<&str>() {",
+      "        return text.to_string();",
+      "    }",
+      "    if let Some(text) = payload.downcast_ref::<String>() {",
+      "        return text.clone();",
+      "    }",
+      '    String::from("error")',
+      "}",
+    ],
+  ],
+  [
+    "studio_map(",
+    [
+      "fn studio_map(pairs: &[(&str, String)]) -> std::collections::HashMap<String, String> {",
+      "    let mut map = std::collections::HashMap::new();",
+      "    for (key, value) in pairs {",
+      "        map.insert(key.to_string(), value.clone());",
+      "    }",
+      "    map",
+      "}",
+    ],
+  ],
 ];
 
 export const makeJava = (n: BlueprintNode[], e: BlueprintEdge[]) =>
@@ -1060,6 +1321,7 @@ export const makeJava = (n: BlueprintNode[], e: BlueprintEdge[]) =>
     catchHeader: (type, name) => `} catch (${nativeCatch(type, "Exception")} ${name}) {`,
     finallyHeader: "} finally {",
     wrap: (main, funcs, info) => {
+      const runtime = helpersFor(helperBody(funcs, main), JAVA_HELPERS);
       const header = [
         ...info.directives.filter((line) => line !== "import java.util.*;"),
         "import java.util.*;",
@@ -1073,21 +1335,17 @@ export const makeJava = (n: BlueprintNode[], e: BlueprintEdge[]) =>
           ...header,
           ...main,
           ...funcs,
-          "",
-          "class StudioRuntime {",
-          ...indent(JAVA_HELPERS, "    "),
-        ...indent(JAVA_TEXT_HELPERS, "    "),
-          ...indent(JAVA_TEXT_HELPERS, "    "),
-          "}",
+          ...(runtime.length
+            ? ["", "class StudioRuntime {", ...indent(runtime, "    "), "}"]
+            : []),
           "",
         ].join("\n");
       }
       return [
         ...header,
         "public class Main {",
-        ...indent(JAVA_HELPERS, "    "),
-        ...indent(JAVA_TEXT_HELPERS, "    "),
-        "",
+        ...indent(runtime, "    "),
+        ...(runtime.length ? [""] : []),
         ...(funcs.length ? [...indent(funcs, "    "), ""] : []),
         "    public static void main(String[] args) {",
         ...indent(main, "        "),
@@ -1172,52 +1430,49 @@ export const makeCpp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
           : t === "list" || t === "object"
             ? "return {};"
             : "return 0;",
-    wrap: (main, funcs, info) =>
-      [
-        "#include <algorithm>",
-        "#include <cctype>",
-        "#include <cmath>",
-        "#include <functional>",
-        "#include <iostream>",
-        "#include <map>",
-        "#include <stdexcept>",
-        "#include <sstream>",
-        "#include <string>",
-        "#include <utility>",
-        "#include <vector>",
-        // Includes the graph asked for, minus the ones already listed above.
-        ...info.directives.filter(
-          (line) =>
-            ![
-              "#include <algorithm>",
-              "#include <cctype>",
-              "#include <cmath>",
-              "#include <functional>",
-              "#include <iostream>",
-              "#include <map>",
-              "#include <stdexcept>",
-              "#include <sstream>",
-              "#include <string>",
-              "#include <utility>",
-              "#include <vector>",
-              "using namespace std;",
-            ].includes(line),
+    wrap: (main, funcs, info) => {
+      const body = helperBody(funcs, main);
+      const section = (heading: string, lines: string[]) =>
+        lines.length ? [heading, ...lines] : [];
+      const sections = [
+        section(
+          "// ---- studio runtime helpers (list and string operations) ----",
+          helpersFor(body, CPP_HELPERS),
         ),
-        "",
-        // Print emits `cout << …`, so the names have to be visible.
-        "using namespace std;",
-        "",
-        ...CPP_HELPERS,
-        ...CPP_TEXT_HELPERS,
-        "",
-        "",
+        section(
+          "// ---- text helpers: split, join, repeat and character codes ----",
+          helpersFor(body, CPP_TEXT_HELPERS),
+        ),
+      ].filter((lines) => lines.length);
+      const helpers = sections.flatMap((lines, index) => (index ? ["", ...lines] : lines));
+      // A helper can need a header of its own, so the includes are decided from
+      // the body and the helpers together.
+      const written = [body, ...helpers].join("\n");
+      const includes = CPP_INCLUDES.filter(([, needs]) =>
+        needs.some((need) => written.includes(need)),
+      ).map(([line]) => line);
+      const header = [
+        ...includes,
+        // Includes the graph asked for, minus the ones already written above.
+        ...info.directives.filter(
+          (line) => line !== "using namespace std;" && !includes.includes(line),
+        ),
+      ];
+      return [
+        ...header,
+        // Print writes `std::cout`, so the namespace only has to be visible when
+        // something was included for an imported statement to rely on.
+        ...(header.length ? ["", "using namespace std;", ""] : []),
+        ...helpers,
+        ...(helpers.length ? [""] : []),
         ...(funcs.length ? [...funcs, ""] : []),
         "int main() {",
         ...indent(main, "    "),
         "    return 0;",
         "}",
         "",
-      ].join("\n"),
+      ].join("\n");
+    },
   });
 
 export const makeCSharp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
@@ -1284,6 +1539,7 @@ export const makeCSharp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
     catchHeader: (type, name) => `} catch (${nativeCatch(type, "Exception")} ${name}) {`,
     finallyHeader: "} finally {",
     wrap: (main, funcs, info) => {
+      const runtime = helpersFor(helperBody(funcs, main), CS_HELPERS);
       const header = [
         "using System;",
         "using System.Collections.Generic;",
@@ -1299,22 +1555,18 @@ export const makeCSharp = (n: BlueprintNode[], e: BlueprintEdge[]) =>
           ...header,
           ...main,
           ...funcs,
-          "",
-          "static class StudioRuntime {",
-          ...indent(CS_HELPERS, "    "),
-        ...indent(CS_TEXT_HELPERS, "    "),
-          ...indent(CS_TEXT_HELPERS, "    "),
-          "}",
+          ...(runtime.length
+            ? ["", "static class StudioRuntime {", ...indent(runtime, "    "), "}"]
+            : []),
           "",
         ].join("\n");
       }
       return [
         ...header,
         "class Program {",
-        ...indent(CS_HELPERS, "    "),
-        ...indent(CS_TEXT_HELPERS, "    "),
-        "",
-        ...indent(funcs, "    "),
+        ...indent(runtime, "    "),
+        ...(runtime.length ? [""] : []),
+        ...(funcs.length ? [...indent(funcs, "    "), ""] : []),
         "    static void Main() {",
         ...indent(main, "        "),
         "    }",
@@ -1383,26 +1635,27 @@ export const makeGo = (n: BlueprintNode[], e: BlueprintEdge[]) =>
     tryHeader: null,
     finallyHeader: "",
     wrap: (main, funcs, info) => {
-      // The helpers always ship, and studioList/studioToInt need fmt and strconv.
-      const pkgs = [...new Set([...info.imports, "fmt", "strconv"])].sort();
+      const body = helperBody(funcs, main);
+      const helpers = helpersFor(body, GO_HELPERS);
+      // A helper pulls in the package it uses, and Go refuses to compile an
+      // import nothing refers to, so the list is read from the finished text.
+      const written = [body, ...helpers].join("\n");
+      const pkgs = new Set(info.imports);
+      for (const [needle, pkg] of GO_PACKAGES) if (written.includes(needle)) pkgs.add(pkg);
+      const sorted = [...pkgs].sort();
       const imports =
-        pkgs.length === 0
+        sorted.length === 0
           ? []
-          : pkgs.length === 1
-            ? [`import "${pkgs[0]}"`]
-            : ["import (", ...pkgs.map((p) => `\t"${p}"`), ")"];
-      const helpers = [
-        ...GO_HELPERS,
-        ...(info.imports.has("sort") ? GO_SORT_HELPER : []),
-        ...(info.imports.has("bufio") ? GO_READ_HELPER : []),
-      ];
+          : sorted.length === 1
+            ? [`import "${sorted[0]}"`]
+            : ["import (", ...sorted.map((p) => `\t"${p}"`), ")"];
       return [
         "package main",
         "",
         ...imports,
-        "",
+        ...(imports.length ? [""] : []),
         ...helpers,
-        "",
+        ...(helpers.length ? [""] : []),
         ...funcs,
         "func main() {",
         ...indent(main, "    "),
@@ -1487,16 +1740,19 @@ export const makeRust = (n: BlueprintNode[], e: BlueprintEdge[]) =>
     // Rust errors are values (Result), not thrown: emitTry reports the body-only form.
     tryHeader: null,
     finallyHeader: "",
-    wrap: (main, funcs, info) =>
-      [
+    wrap: (main, funcs, info) => {
+      const body = helperBody(funcs, main);
+      const helpers = helpersFor(body, RUST_HELPERS);
+      return [
         ...info.directives,
         ...(info.directives.length ? [""] : []),
-        ...RUST_HELPERS,
-        "",
+        ...helpers,
+        ...(helpers.length ? [""] : []),
         ...funcs,
         "fn main() {",
         ...indent(main, "    "),
         "}",
         "",
-      ].join("\n"),
+      ].join("\n");
+    },
   });
