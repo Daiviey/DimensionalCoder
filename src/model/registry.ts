@@ -84,6 +84,8 @@ const BUILTIN_DEFINITIONS: NodeDefinition[] = BUILTIN_SPECS.map((spec) => ({
   description: spec.description,
   inputs: spec.params,
   outputs: spec.output ? [spec.output] : [],
+  // A side-effecting operation is a statement: exec pins, emitted in flow order.
+  isStatement: !!spec.sideEffect,
   requiredParams: spec.requiredParams,
   fields: spec.fields,
   outputElement: spec.outputElement,

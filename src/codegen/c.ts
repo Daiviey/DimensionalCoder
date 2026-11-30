@@ -137,6 +137,42 @@ const STUDIO_LIST = [
 ].join("\n");
 
 /** Text helpers C does not ship: trim, replace, case. */
+/**
+ * Files: read whole text and write it back. C has no strings, so the reader
+ * owns a buffer it never frees — the generated program is one straight run,
+ * which is the same trade the list helpers make.
+ */
+const STUDIO_FILES = [
+  "static const char *studio_read_file(const char *path) {",
+  '    FILE *file = fopen(path, "rb");',
+  '    if (!file) return "";',
+  "    size_t size = 0, capacity = 4096;",
+  "    char *text = malloc(capacity);",
+  '    if (!text) { fclose(file); return ""; }',
+  "    for (;;) {",
+  "        if (size + 1024 + 1 > capacity) {",
+  "            capacity *= 2;",
+  "            char *bigger = realloc(text, capacity);",
+  '            if (!bigger) { free(text); fclose(file); return ""; }',
+  "            text = bigger;",
+  "        }",
+  "        size_t read = fread(text + size, 1, 1024, file);",
+  "        size += read;",
+  "        if (read < 1024) break;",
+  "    }",
+  "    text[size] = '\\0';",
+  "    fclose(file);",
+  "    return text;",
+  "}",
+  "static int studio_write_file(const char *path, const char *text) {",
+  '    FILE *file = fopen(path, "wb");',
+  "    if (!file) return 0;",
+  "    int ok = fputs(text, file) >= 0;",
+  "    fclose(file);",
+  "    return ok;",
+  "}",
+].join("\n");
+
 const STUDIO_TEXT = [
   "static const char *studio_upper(const char *s) {",
   "    size_t n = strlen(s);",
@@ -290,6 +326,9 @@ export const makeC = (cilk: boolean) => {
         if (body.includes("studioMod(")) lines.push(STUDIO_MOD, "");
         if (body.includes("studioConcat(")) lines.push(STUDIO_CONCAT, "");
         if (body.includes("studio_list")) lines.push(STUDIO_LIST, "");
+        if (body.includes("studio_read_file(") || body.includes("studio_write_file(")) {
+          lines.push(STUDIO_FILES, "");
+        }
         if (body.includes("studio_trim(") || body.includes("studio_replace(") ||
             body.includes("studio_upper(") || body.includes("studio_lower(")) {
           lines.push(STUDIO_TEXT, "");

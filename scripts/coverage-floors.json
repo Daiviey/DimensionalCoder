@@ -4,176 +4,176 @@
   "targets": {
     "python": {
       "blocks": 22,
-      "builtins": 52,
-      "nodes": 101,
+      "builtins": 61,
+      "nodes": 111,
       "libs": 49,
       "tour": 362,
       "examples": 6
     },
     "cpp": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 97,
+      "builtins": 57,
+      "nodes": 107,
       "libs": 45,
       "tour": 354,
       "examples": 7
     },
     "csharp": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 97,
+      "builtins": 57,
+      "nodes": 107,
       "libs": 47,
       "tour": 358,
       "examples": 7
     },
     "go": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 95,
+      "builtins": 57,
+      "nodes": 105,
       "libs": 47,
       "tour": 357,
       "examples": 6
     },
     "rust": {
       "blocks": 22,
-      "builtins": 51,
-      "nodes": 99,
+      "builtins": 60,
+      "nodes": 109,
       "libs": 51,
       "tour": 364,
       "examples": 6
     },
     "java": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 97,
+      "builtins": 57,
+      "nodes": 107,
       "libs": 48,
       "tour": 359,
       "examples": 7
     },
     "javascript": {
       "blocks": 22,
-      "builtins": 51,
-      "nodes": 100,
+      "builtins": 60,
+      "nodes": 110,
       "libs": 30,
       "tour": 319,
       "examples": 7
     },
     "typescript": {
       "blocks": 22,
-      "builtins": 51,
-      "nodes": 100,
+      "builtins": 60,
+      "nodes": 110,
       "libs": 30,
       "tour": 319,
       "examples": 7
     },
     "php": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 96,
+      "builtins": 57,
+      "nodes": 106,
       "libs": 15,
       "tour": 284,
       "examples": 6
     },
     "ruby": {
       "blocks": 22,
-      "builtins": 51,
-      "nodes": 99,
+      "builtins": 60,
+      "nodes": 109,
       "libs": 12,
       "tour": 278,
       "examples": 6
     },
     "dart": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 96,
+      "builtins": 57,
+      "nodes": 106,
       "libs": 10,
       "tour": 274,
       "examples": 6
     },
     "powershell": {
       "blocks": 22,
-      "builtins": 50,
-      "nodes": 99,
+      "builtins": 59,
+      "nodes": 109,
       "libs": 8,
       "tour": 269,
       "examples": 7
     },
     "bash": {
       "blocks": 21,
-      "builtins": 29,
-      "nodes": 72,
+      "builtins": 33,
+      "nodes": 77,
       "libs": 1,
       "tour": 64,
       "examples": 5
     },
     "swift": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 96,
+      "builtins": 57,
+      "nodes": 106,
       "libs": 4,
       "tour": 258,
       "examples": 6
     },
     "pascal": {
       "blocks": 22,
-      "builtins": 36,
-      "nodes": 78,
+      "builtins": 41,
+      "nodes": 84,
       "libs": 4,
       "tour": 53,
       "examples": 6
     },
     "c": {
       "blocks": 21,
-      "builtins": 11,
-      "nodes": 53,
+      "builtins": 21,
+      "nodes": 64,
       "libs": 5,
       "tour": 55,
       "examples": 5
     },
     "cilk": {
       "blocks": 21,
-      "builtins": 11,
-      "nodes": 52,
+      "builtins": 16,
+      "nodes": 58,
       "libs": 6,
       "tour": 58,
       "examples": 5
     },
     "zig": {
       "blocks": 21,
-      "builtins": 11,
-      "nodes": 52,
+      "builtins": 12,
+      "nodes": 54,
       "libs": 2,
       "tour": 47,
       "examples": 5
     },
     "lisp": {
       "blocks": 21,
-      "builtins": 18,
-      "nodes": 59,
+      "builtins": 25,
+      "nodes": 67,
       "libs": 2,
       "tour": 47,
       "examples": 5
     },
     "lua": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 96,
+      "builtins": 57,
+      "nodes": 106,
       "libs": 28,
       "tour": 316,
       "examples": 6
     },
     "perl": {
       "blocks": 22,
-      "builtins": 48,
-      "nodes": 96,
+      "builtins": 57,
+      "nodes": 106,
       "libs": 35,
       "tour": 330,
       "examples": 6
     },
     "sql": {
       "blocks": 22,
-      "builtins": 41,
-      "nodes": 87,
+      "builtins": 48,
+      "nodes": 95,
       "libs": 4,
       "tour": 236,
       "examples": 0
@@ -181,7 +181,7 @@
     "hlsl": {
       "blocks": 0,
       "builtins": 0,
-      "nodes": 33,
+      "nodes": 34,
       "libs": 0,
       "tour": 113,
       "examples": 3
@@ -189,7 +189,7 @@
     "css": {
       "blocks": 0,
       "builtins": 0,
-      "nodes": 15,
+      "nodes": 16,
       "libs": 4,
       "tour": 27,
       "examples": 0
@@ -197,7 +197,7 @@
     "rpg": {
       "blocks": 15,
       "builtins": 5,
-      "nodes": 41,
+      "nodes": 42,
       "libs": 0,
       "tour": 46,
       "examples": 5
@@ -205,23 +205,23 @@
     "lean": {
       "blocks": 21,
       "builtins": 8,
-      "nodes": 48,
+      "nodes": 49,
       "libs": 0,
       "tour": 46,
       "examples": 5
     },
     "julia": {
       "blocks": 22,
-      "builtins": 52,
-      "nodes": 98,
+      "builtins": 61,
+      "nodes": 108,
       "libs": 12,
       "tour": 277,
       "examples": 6
     },
     "asm": {
       "blocks": 4,
-      "builtins": 13,
-      "nodes": 51,
+      "builtins": 14,
+      "nodes": 53,
       "libs": 0,
       "tour": 134,
       "examples": 0

@@ -22,6 +22,7 @@ const STUDIO_CALLS: Record<string, string> = {
   ceiling: "math.ceil",
   round: "math.round",
   clamp: "math.clamp",
+  randint: "math.randomInt",
   upper: "str.upper",
   toupper: "str.upper",
   touppercase: "str.upper",

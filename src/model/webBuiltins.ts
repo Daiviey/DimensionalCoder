@@ -36,6 +36,10 @@ export const JS_API: Record<string, string> = {
   "math.round": "Math.round(x)",
   "math.clamp": "Math.max(low, Math.min(x, high))",
   "math.floorDiv": "Math.floor(a / b)",
+  "math.randomInt": "low + Math.floor(Math.random() * (high - low + 1))",
+  "math.log": "Math.floor(Math.log(x))",
+  "math.exp": "Math.floor(Math.exp(x))",
+  "math.sign": "Math.sign(x)",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -59,6 +63,8 @@ export const JS_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "list.includes(value)",
   "list.sum": "list.reduce((a, b) => a + b, 0)",
+  "list.min": "Math.min(...list)",
+  "list.max": "Math.max(...list)",
   "list.indexOf": "list.indexOf(value)",
   "value.property": "object.field",
   "method.call": "object.method(args)",
@@ -75,6 +81,11 @@ export const JS_API: Record<string, string> = {
   "list.remove": "[...list.slice(0, i), ...list.slice(i + 1)]",
   "list.sortDescending": "[...list].sort((a, b) => b - a)",
   "time.now": "Date.now()",
+  "env.get": "process.env[name] ?? ''",
+  "file.read": 'readFileSync(path, "utf8") · node:fs',
+  "file.write": 'writeFileSync(path, text) · node:fs',
+  "json.stringify": "JSON.stringify(v)",
+  "json.parse": "JSON.parse(s)",
   "io.readline": 'readFileSync(0, "utf8").trim() · node:fs',
   "io.readNumber": 'Number.parseInt(readFileSync(0, "utf8"), 10) || 0',
 };
@@ -90,6 +101,10 @@ export const PHP_API: Record<string, string> = {
   "math.round": "round(x)",
   "math.clamp": "max(low, min(x, high))",
   "math.floorDiv": "(int) floor(a / b)",
+  "math.randomInt": "random_int(low, high)",
+  "math.log": "(int) log(x)",
+  "math.exp": "(int) exp(x)",
+  "math.sign": "(x <=> 0)",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -113,6 +128,8 @@ export const PHP_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "dc_index(list, value) >= 0",
   "list.sum": "dc_sum(list)",
+  "list.min": "min(list)",
+  "list.max": "max(list)",
   "list.indexOf": "dc_index(list, value) · -1 when absent",
   "value.property": "object->field",
   "method.call": "object->method(args)",
@@ -126,6 +143,11 @@ export const PHP_API: Record<string, string> = {
   "str.repeat": "str_repeat(s, n)",
   "str.charCode": "ord(substr(s, i, 1))",
   "time.now": "(int) (microtime(true) * 1000)",
+  "env.get": "getenv(name)",
+  "file.read": "file_get_contents(path)",
+  "file.write": "file_put_contents(path, text)",
+  "json.stringify": "json_encode(v)",
+  "json.parse": "json_decode(s, true)",
   "io.readline": "trim(fgets(STDIN))",
   "io.readNumber": "intval(fgets(STDIN))",
 };
@@ -141,6 +163,11 @@ export const JS_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x]) => `Math.round(${x})`,
   "math.clamp": ([x, lo, hi]) => `Math.max(${lo}, Math.min(${x}, ${hi}))`,
   "math.floorDiv": ([a, b]) => `Math.floor(${a} / ${b})`,
+  "math.randomInt": ([lo, hi]) =>
+    `((${lo}) + Math.floor(Math.random() * ((${hi}) - (${lo}) + 1)))`,
+  "math.log": ([x]) => `Math.floor(Math.log(${x}))`,
+  "math.exp": ([x]) => `Math.floor(Math.exp(${x}))`,
+  "math.sign": ([x]) => `Math.sign(${x})`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -166,6 +193,8 @@ export const JS_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v], ctx) => `${ctx.receiver(l)}.includes(${v})`,
   "list.sum": ([l], ctx) => `${ctx.receiver(l)}.reduce((a, b) => a + b, 0)`,
+  "list.min": ([l]) => `Math.min(...${l})`,
+  "list.max": ([l]) => `Math.max(...${l})`,
   "list.indexOf": ([l, v], ctx) => `${ctx.receiver(l)}.indexOf(${v})`,
   "value.property": ([object], ctx) => `${ctx.receiver(object)}.${memberName(ctx)}`,
   "method.call": (args, ctx) => {
@@ -188,6 +217,17 @@ export const JS_EMITTERS: Record<string, BuiltinEmitter> = {
     `[...${ctx.receiver(l)}.slice(0, ${i}), ...${ctx.receiver(l)}.slice((${i}) + 1)]`,
   "list.sortDescending": ([l], ctx) => `[...${ctx.receiver(l)}].sort((a, b) => b - a)`,
   "time.now": () => `Date.now()`,
+  "env.get": ([name]) => `(process.env[${name}] ?? "")`,
+  "file.read": ([path], ctx) => {
+    ctx.use("node:fs");
+    return `(existsSync(${path}) ? readFileSync(${path}, "utf8") : "")`;
+  },
+  "file.write": ([path, value], ctx) => {
+    ctx.use("node:fs");
+    return `(() => { try { writeFileSync(${path}, ${value}); return true; } catch { return false; } })()`;
+  },
+  "json.stringify": ([value]) => `JSON.stringify(${value})`,
+  "json.parse": ([text]) => `JSON.parse(${text})`,
   // Node reads all of stdin at once: a synchronous read keeps the generated
   // program a straight-line script instead of an async readline loop.
   "io.readline": (_args, ctx) => {
@@ -211,6 +251,10 @@ export const PHP_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x]) => `round(${x})`,
   "math.clamp": ([x, lo, hi]) => `max(${lo}, min(${x}, ${hi}))`,
   "math.floorDiv": ([a, b]) => `(int) floor((${a}) / (${b}))`,
+  "math.randomInt": ([lo, hi]) => `random_int(${lo}, ${hi})`,
+  "math.log": ([x]) => `(int) log(${x})`,
+  "math.exp": ([x]) => `(int) exp(${x})`,
+  "math.sign": ([x]) => `(${x} <=> 0)`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -234,6 +278,8 @@ export const PHP_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v]) => `(dc_index(${l}, ${v}) >= 0)`,
   "list.sum": ([l]) => `dc_sum(${l})`,
+  "list.min": ([l]) => `min(${l})`,
+  "list.max": ([l]) => `max(${l})`,
   "list.indexOf": ([l, v]) => `dc_index(${l}, ${v})`,
   "value.property": ([object], ctx) =>
     `${ctx.receiver(object)}->{${memberName(ctx)}}`,
@@ -252,6 +298,11 @@ export const PHP_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.repeat": ([s, n]) => `str_repeat(${s}, ${n})`,
   "str.charCode": ([s, i]) => `ord(substr(${s}, ${i}, 1))`,
   "time.now": () => `(int) (microtime(true) * 1000)`,
+  "env.get": ([name]) => `((string) getenv(${name}))`,
+  "file.read": ([path]) => `((string) @file_get_contents(${path}))`,
+  "file.write": ([path, value]) => `(file_put_contents(${path}, ${value}) !== false)`,
+  "json.stringify": ([value]) => `json_encode(${value})`,
+  "json.parse": ([text]) => `json_decode(${text}, true)`,
   "io.readline": () => `trim((string) fgets(STDIN))`,
   "io.readNumber": () => `intval(fgets(STDIN))`,
 };

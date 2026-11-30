@@ -247,7 +247,15 @@ export const makePascal = (nodes: BlueprintNode[], edges: BlueprintEdge[]) => {
       if (funcs.length) lines.push(...funcs, "");
       // The program body sits one level in from `begin`, the way hand-written
       // Pascal is laid out; nested blocks keep their own extra level.
-      lines.push("begin", ...main.map((line) => (line ? `  ${line}` : line)), "end.");
+      // Random() repeats the same series on every run until it is seeded, so a
+      // program that draws a random number seeds the generator first.
+      const seed = body.includes("Random(") ? ["  Randomize;"] : [];
+      lines.push(
+        "begin",
+        ...seed,
+        ...main.map((line) => (line ? `  ${line}` : line)),
+        "end.",
+      );
       return `${lines.join("\n")}\n`;
     },
   });

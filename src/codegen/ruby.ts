@@ -91,6 +91,9 @@ export const makeRuby = (nodes: BlueprintNode[], edges: BlueprintEdge[]) =>
       const body = [...main, ...funcs].join("\n");
       const lines = ["#!/usr/bin/env ruby", ""];
       if (info.directives.length) lines.push(...info.directives, "");
+      if (info.imports.size) {
+        lines.push(...[...info.imports].sort().map((name) => `require "${name}"`), "");
+      }
       if (body.includes("studio_show(")) lines.push(STUDIO_SHOW, "");
       if (funcs.length) lines.push(...funcs, "");
       lines.push(...main);

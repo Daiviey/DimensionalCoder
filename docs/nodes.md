@@ -3,7 +3,7 @@
 Generated from `src/model/registry.ts` and `src/model/builtins.ts` by `npm run docs:nodes`.
 Do not edit by hand — change the catalog and regenerate.
 
-The catalog holds **102 nodes**: 50 structural nodes in 9 domains, and 52 standard-library operations generated from the built-in table.
+The catalog holds **112 nodes**: 51 structural nodes in 9 domains, and 61 standard-library operations generated from the built-in table.
 
 ## How to read a node
 
@@ -52,6 +52,7 @@ The catalog holds **102 nodes**: 50 structural nodes in 9 domains, and 52 standa
 |---|---|---|---|---|---|---|
 | **Number**<br>A numeric constant such as 42 or 3.14. | `lit.number` | 42 | — | Value (number) | Value | all targets |
 | **String**<br>A text constant such as "hello". | `lit.string` | "text" | — | Value (string) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), RPG (ILE free-form), Lean 4, Julia |
+| **Regex**<br>A regular-expression pattern. | `lit.regex` | /^[a-z]+$/ | — | Pattern (string) | Value | all targets |
 | **Boolean**<br>A true/false constant. | `lit.boolean` | True | — | Value (boolean) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), HLSL (pixel shader), RPG (ILE free-form), Lean 4, Julia, Assembly (x86-64) |
 | **Nothing**<br>The absence of a value (None/null/nil). | `lit.null` | None | — | Value (any) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Bash, Swift, Pascal, C, Cilk, Zig, Lisp, Lua, Perl, SQL (PostgreSQL), Julia, Assembly (x86-64) |
 | **Object**<br>A keyed record built from values. | `lit.object` | {"key": value} | Value 1 (any), Value 2 (any), Value 3 (any), Value 4 (any), Value 5 (any), Value 6 (any), Value 7 (any), Value 8 (any) | Object (object) | Value | Python, C++, C#, Go, Rust, Java, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell, Swift, Lua, Perl, SQL (PostgreSQL), Julia |
@@ -357,6 +358,118 @@ Returns the value limited to the inclusive range between Minimum and Maximum. Us
 - **Julia**: `clamp(x, low, high)`
 - **Assembly (x86-64)**: `cmp + cmov (composed)`
 
+### `fn.math.randomInt` — Random Integer
+
+Random · parameters: Minimum (number), Maximum (number) · returns: Result (number)
+
+Returns a random whole number between Minimum and Maximum, both ends included (the rule Python's `random.randint` follows). A fresh value is drawn every time the node runs, so a Random Integer inside a loop rolls once per iteration. The bounds are read at run time, so a computed range works. An empty range (Maximum below Minimum) is an error in the targets that validate it and returns Minimum in the ones that do not, which is why the seed state is left to the target's own runtime instead of being faked here.
+
+- **Python**: `random.randint(low, high) · import random`
+- **C++**: `low + std::rand() % (high - low + 1) · <cstdlib>`
+- **C#**: `Random.Shared.NextInt64(low, high + 1)`
+- **Go**: `low + rand.Int63n(high - low + 1) · math/rand`
+- **Rust**: `studio_rand(low, high) · xorshift helper`
+- **Java**: `ThreadLocalRandom.current().nextLong(low, high + 1)`
+- **JavaScript**: `low + Math.floor(Math.random() * (high - low + 1))`
+- **TypeScript**: `low + Math.floor(Math.random() * (high - low + 1))`
+- **PHP**: `random_int(low, high)`
+- **Ruby**: `rand(low..high)`
+- **Dart**: `low + math.Random().nextInt(high - low + 1) · dart:math`
+- **PowerShell**: `Get-Random -Minimum low -Maximum (high + 1)`
+- **Bash**: `$(( low + RANDOM % (high - low + 1) ))`
+- **Swift**: `Int.random(in: low...high)`
+- **Pascal**: `low + Random(high - low + 1)`
+- **C**: `low + rand() % (high - low + 1)`
+- **Cilk**: `low + rand() % (high - low + 1)`
+- **Zig**: `std.crypto.random.intRangeAtMost(i64, low, high)`
+- **Lisp**: `(+ low (random (+ 1 (- high low))))`
+- **Lua**: `math.random(low, high)`
+- **Perl**: `low + int(rand(high - low + 1))`
+- **SQL (PostgreSQL)**: `floor(random() * (high - low + 1)) + low`
+- **Julia**: `rand(low:high)`
+- **Assembly (x86-64)**: `rdtsc % range + low`
+
+### `fn.math.log` — Natural Log
+
+Analysis · parameters: Value (number) · returns: Result (number)
+
+Returns the natural logarithm of Value (the power e must be raised to), truncated toward zero so it fits the canvas' whole-number value type: the natural log of 100 is 4. Divide two logs for a logarithm in another base. A value of zero or below has no logarithm, so keep the input positive; the targets that raise report it and the floating-point ones truncate to a huge negative number.
+
+- **Python**: `int(math.log(x)) · import math`
+- **C++**: `std::log(x) as long long · <cmath>`
+- **C#**: `(long) Math.Log(x)`
+- **Go**: `int64(math.Log(float64(x))) · math`
+- **Rust**: `(x as f64).ln() as i64`
+- **Java**: `(long) Math.log(x)`
+- **JavaScript**: `Math.floor(Math.log(x))`
+- **TypeScript**: `Math.floor(Math.log(x))`
+- **PHP**: `(int) log(x)`
+- **Ruby**: `Math.log(x).to_i`
+- **Dart**: `math.log(x).toInt() · dart:math`
+- **PowerShell**: `[long] [Math]::Log(x)`
+- **Swift**: `Int(log(Double(x)))`
+- **Pascal**: `Trunc(Ln(x))`
+- **Lisp**: `(floor (log x))`
+- **Lua**: `math.log(x)`
+- **Perl**: `int(log(x))`
+- **SQL (PostgreSQL)**: `floor(ln(x))::bigint`
+- **Julia**: `floor(Int, log(x))`
+
+### `fn.math.exp` — Exponential
+
+Analysis · parameters: Value (number) · returns: Result (number)
+
+Returns e raised to Value, truncated toward zero: the inverse of Natural Log, and the way compound growth, decay and probability weights are computed. Power with e as the base computes the same value with a general exponentiation routine.
+
+- **Python**: `int(math.exp(x)) · import math`
+- **C++**: `std::exp(x) as long long · <cmath>`
+- **C#**: `(long) Math.Exp(x)`
+- **Go**: `int64(math.Exp(float64(x))) · math`
+- **Rust**: `(x as f64).exp() as i64`
+- **Java**: `(long) Math.exp(x)`
+- **JavaScript**: `Math.floor(Math.exp(x))`
+- **TypeScript**: `Math.floor(Math.exp(x))`
+- **PHP**: `(int) exp(x)`
+- **Ruby**: `Math.exp(x).to_i`
+- **Dart**: `math.exp(x).toInt() · dart:math`
+- **PowerShell**: `[long] [Math]::Exp(x)`
+- **Swift**: `Int(exp(Double(x)))`
+- **Pascal**: `Trunc(Exp(x))`
+- **Lisp**: `(floor (exp x))`
+- **Lua**: `math.exp(x)`
+- **Perl**: `int(exp(x))`
+- **SQL (PostgreSQL)**: `floor(exp(x))::bigint`
+- **Julia**: `floor(Int, exp(x))`
+
+### `fn.math.sign` — Sign
+
+Analysis · parameters: Value (number) · returns: Result (number)
+
+Returns -1 for a negative value, 0 for zero and 1 for a positive one. The compact way to branch on direction without writing two comparisons: multiply by it to apply a sign, compare it to detect a crossing point, or add it to a counter to step toward a target.
+
+- **Python**: `1 if x > 0 else (0 if x == 0 else -1)`
+- **C++**: `x > 0 ? 1 : (x < 0 ? -1 : 0)`
+- **C#**: `Math.Sign(x)`
+- **Go**: `inline comparison`
+- **Rust**: `x.signum()`
+- **Java**: `Long.signum(x)`
+- **JavaScript**: `Math.sign(x)`
+- **TypeScript**: `Math.sign(x)`
+- **PHP**: `(x <=> 0)`
+- **Ruby**: `x <=> 0`
+- **Dart**: `x.sign`
+- **PowerShell**: `[Math]::Sign(x)`
+- **Bash**: `$(( x > 0 ? 1 : (x < 0 ? -1 : 0) ))`
+- **Swift**: `x.signum()`
+- **Pascal**: `Sign(x)`
+- **C**: `x > 0 ? 1 : (x < 0 ? -1 : 0)`
+- **Cilk**: `x > 0 ? 1 : (x < 0 ? -1 : 0)`
+- **Lisp**: `(signum x)`
+- **Lua**: `x > 0 and 1 or (x < 0 and -1 or 0)`
+- **Perl**: `x <=> 0`
+- **SQL (PostgreSQL)**: `sign(x)::bigint`
+- **Julia**: `sign(x)`
+
 ### `fn.math.floorDiv` — Floor Divide
 
 Arithmetic · parameters: Left (number), Right (number) · returns: Result (number)
@@ -420,6 +533,7 @@ Sets every bit that is set in either value: `a | b`. On Python's dictionaries an
 - **Bash**: `$(( a \| b ))`
 - **Swift**: `a \| b`
 - **Pascal**: `a or b`
+- **C**: `emitter defined`
 - **Lua**: `a \| b · Lua 5.3+`
 - **Perl**: `a \| b`
 - **SQL (PostgreSQL)**: `a \| b`
@@ -447,6 +561,7 @@ Keeps every bit that is set in both values: `a & b`. The usual way to test a bit
 - **Bash**: `$(( a & b ))`
 - **Swift**: `a & b`
 - **Pascal**: `a and b`
+- **C**: `emitter defined`
 - **Lua**: `a & b · Lua 5.3+`
 - **Perl**: `a & b`
 - **SQL (PostgreSQL)**: `a & b`
@@ -474,6 +589,7 @@ Keeps every bit that is set in one value but not both: `a ^ b`. PostgreSQL spell
 - **Bash**: `$(( a ^ b ))`
 - **Swift**: `a ^ b`
 - **Pascal**: `a xor b`
+- **C**: `emitter defined`
 - **Lua**: `a ~ b · Lua 5.3+`
 - **Perl**: `a ^ b`
 - **SQL (PostgreSQL)**: `a # b`
@@ -501,6 +617,7 @@ Shifts every bit left, which multiplies by two per step: `a << b`. Languages who
 - **Bash**: `$(( a << b ))`
 - **Swift**: `a << b`
 - **Pascal**: `a shl b`
+- **C**: `emitter defined`
 - **Lua**: `a << b · Lua 5.3+`
 - **Perl**: `a << b`
 - **SQL (PostgreSQL)**: `a << b`
@@ -528,6 +645,7 @@ Shifts every bit right, keeping the sign, which halves the value per step: `a >>
 - **Bash**: `$(( a >> b ))`
 - **Swift**: `a >> b`
 - **Pascal**: `a shr b`
+- **C**: `emitter defined`
 - **Lua**: `a >> b · Lua 5.3+`
 - **Perl**: `a >> b`
 - **SQL (PostgreSQL)**: `a >> b`
@@ -1239,6 +1357,56 @@ Returns the total of all items in the list. An empty list sums to 0.
 - **Julia**: `sum(list)`
 - **Assembly (x86-64)**: `not available (no allocator)`
 
+### `fn.list.min` — List Minimum
+
+Aggregate · parameters: List (list) · returns: Smallest (number)
+
+Returns the smallest number in the list: the lowest score, the earliest reading, the floor of a range. An empty list has no minimum, so the compiled targets return 0 and Python raises ValueError; guard with List Length when the list can be empty.
+
+- **Python**: `min(list)`
+- **C++**: `studio_min(list)`
+- **C#**: `StudioMin(list)`
+- **Go**: `slices.Min(list) · Go 1.21+`
+- **Rust**: `list.iter().min()`
+- **Java**: `Collections.min(list)`
+- **JavaScript**: `Math.min(...list)`
+- **TypeScript**: `Math.min(...list)`
+- **PHP**: `min(list)`
+- **Ruby**: `list.min`
+- **Dart**: `list.reduce((a, b) => a < b ? a : b)`
+- **PowerShell**: `(list \| Measure-Object -Minimum).Minimum`
+- **Swift**: `list.min() ?? 0`
+- **Lisp**: `(reduce #'min list)`
+- **Lua**: `math.min(table.unpack(list))`
+- **Perl**: `List::Util::min(list) · use List::Util`
+- **SQL (PostgreSQL)**: `min(x) over unnest(list)`
+- **Julia**: `minimum(list)`
+
+### `fn.list.max` — List Maximum
+
+Aggregate · parameters: List (list) · returns: Largest (number)
+
+Returns the largest number in the list: the highest score, the peak reading, the ceiling of a range. An empty list has no maximum, so the compiled targets return 0 and Python raises ValueError; guard with List Length when the list can be empty.
+
+- **Python**: `max(list)`
+- **C++**: `studio_max(list)`
+- **C#**: `StudioMax(list)`
+- **Go**: `slices.Max(list) · Go 1.21+`
+- **Rust**: `list.iter().max()`
+- **Java**: `Collections.max(list)`
+- **JavaScript**: `Math.max(...list)`
+- **TypeScript**: `Math.max(...list)`
+- **PHP**: `max(list)`
+- **Ruby**: `list.max`
+- **Dart**: `list.reduce((a, b) => a > b ? a : b)`
+- **PowerShell**: `(list \| Measure-Object -Maximum).Maximum`
+- **Swift**: `list.max() ?? 0`
+- **Lisp**: `(reduce #'max list)`
+- **Lua**: `math.max(table.unpack(list))`
+- **Perl**: `List::Util::max(list) · use List::Util`
+- **SQL (PostgreSQL)**: `max(x) over unnest(list)`
+- **Julia**: `maximum(list)`
+
 ### `fn.list.indexOf` — List Find
 
 Search · parameters: List (list), Value (number) · returns: Position (number)
@@ -1429,6 +1597,90 @@ The expression form of an If: returns If true when Condition holds and If false 
 - **Perl**: `condition ? a : b`
 - **SQL (PostgreSQL)**: `CASE WHEN cond THEN a ELSE b END`
 - **Julia**: `condition ? a : b`
+
+## Environment (standard library)
+
+### `fn.env.get` — Environment Variable
+
+System · parameters: Name (string) · returns: Value (string)
+
+Returns the value of the named environment variable, or an empty string when it is not set. This is how a program reads configuration without editing its code: the database URL, the API host, a feature flag, the machine's home directory. Names are looked up at run time, so the same graph behaves differently on each machine and in each shell.
+
+- **Python**: `os.environ.get(name, "") · import os`
+- **C++**: `std::getenv(name) · <cstdlib>`
+- **C#**: `Environment.GetEnvironmentVariable(name)`
+- **Go**: `os.Getenv(name) · os`
+- **Rust**: `std::env::var(name).unwrap_or_default()`
+- **Java**: `System.getenv(name)`
+- **JavaScript**: `process.env[name] ?? ''`
+- **TypeScript**: `process.env[name] ?? ''`
+- **PHP**: `getenv(name)`
+- **Ruby**: `ENV[name]`
+- **Dart**: `Platform.environment[name] · dart:io`
+- **PowerShell**: `[Environment]::GetEnvironmentVariable(name)`
+- **Bash**: `$(printenv NAME)`
+- **Swift**: `ProcessInfo.processInfo.environment[name] · Foundation`
+- **Pascal**: `GetEnvironmentVariable(name)`
+- **C**: `getenv(name)`
+- **Cilk**: `getenv(name)`
+- **Lisp**: `(sb-ext:posix-getenv name)`
+- **Lua**: `os.getenv(name)`
+- **Perl**: `$ENV{name}`
+- **SQL (PostgreSQL)**: `current_setting(name, true)`
+- **Julia**: `get(ENV, name, "")`
+
+## Files (standard library)
+
+### `fn.file.read` — Read File
+
+Read · parameters: Path (string) · returns: Text (string)
+
+Returns the file's contents as one string, with the line endings exactly as they are on disk. A path that does not exist or cannot be read gives an empty string instead of stopping the program, so check the text (or List Length after Split Text) when the file is required. The path is relative to the folder the program runs in.
+
+- **Python**: `open(path).read() when os.path.isfile(path)`
+- **C++**: `studio_read_file(path) · ifstream`
+- **C#**: `File.ReadAllText(path)`
+- **Go**: `studioReadFile(path) · os.ReadFile`
+- **Rust**: `std::fs::read_to_string(path)`
+- **Java**: `Files.readAllBytes · UTF-8`
+- **JavaScript**: `readFileSync(path, "utf8") · node:fs`
+- **TypeScript**: `readFileSync(path, "utf8") · node:fs`
+- **PHP**: `file_get_contents(path)`
+- **Ruby**: `File.read(path)`
+- **Dart**: `File(path).readAsStringSync() · dart:io`
+- **PowerShell**: `Get-Content -Raw -LiteralPath path`
+- **Bash**: `$(cat -- path)`
+- **Swift**: `String(contentsOfFile: path, encoding: .utf8)`
+- **C**: `studio_read_file(path)`
+- **Cilk**: `studio_read_file(path)`
+- **Lua**: `io.open(path, "r"):read("a")`
+- **Perl**: `slurp a file handle`
+- **Julia**: `read(path, String)`
+
+### `fn.file.write` — Write File
+
+Write · parameters: Path (string), Text (string) · returns: Written (boolean)
+
+Writes Text to Path as UTF-8, creating the file if it does not exist and replacing it if it does, and returns true when the write succeeded. A value node only runs when something reads it, so wire the result into an Expression node (or a Print or If) to make the write happen. The folder must already exist: no target creates parent folders here.
+
+- **Python**: `open(path, "w").write(text)`
+- **C++**: `studio_write_file(path, text) · ofstream`
+- **C#**: `File.WriteAllText(path, text)`
+- **Go**: `studioWriteFile(path, text) · os.WriteFile`
+- **Rust**: `std::fs::write(path, text)`
+- **Java**: `Files.write · UTF-8`
+- **JavaScript**: `writeFileSync(path, text) · node:fs`
+- **TypeScript**: `writeFileSync(path, text) · node:fs`
+- **PHP**: `file_put_contents(path, text)`
+- **Ruby**: `File.write(path, text)`
+- **Dart**: `File(path).writeAsStringSync(text) · dart:io`
+- **PowerShell**: `Set-Content -LiteralPath path -NoNewline`
+- **Swift**: `text.write(toFile: path, atomically: true, encoding: .utf8)`
+- **C**: `studio_write_file(path, text)`
+- **Cilk**: `studio_write_file(path, text)`
+- **Lua**: `io.open(path, "w"):write(text)`
+- **Perl**: `open + print`
+- **Julia**: `write(path, text)`
 
 ## I/O (standard library)
 

@@ -33,6 +33,10 @@ export const RUBY_API: Record<string, string> = {
   "math.round": "x.round",
   "math.clamp": "[[x, low].max, high].min",
   "math.floorDiv": "a.div(b)",
+  "math.randomInt": "rand(low..high)",
+  "math.log": "Math.log(x).to_i",
+  "math.exp": "Math.exp(x).to_i",
+  "math.sign": "x <=> 0",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -56,6 +60,8 @@ export const RUBY_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "list.include?(value)",
   "list.sum": "list.sum",
+  "list.min": "list.min",
+  "list.max": "list.max",
   "list.indexOf": "list.index(value) || -1",
   "value.property": "object[\"field\"]",
   "method.call": "object.method(args)",
@@ -72,6 +78,11 @@ export const RUBY_API: Record<string, string> = {
   "list.remove": "list.dup.tap { |copy| copy.delete_at(i) }",
   "list.sortDescending": "list.sort.reverse",
   "time.now": "(Time.now.to_f * 1000).to_i",
+  "env.get": "ENV[name]",
+  "file.read": "File.read(path)",
+  "file.write": "File.write(path, text)",
+  "json.stringify": "JSON.generate(v) · require \"json\"",
+  "json.parse": "JSON.parse(s) · require \"json\"",
   "io.readline": "(gets || \"\").chomp",
   "io.readNumber": "gets.to_i",
 };
@@ -87,6 +98,10 @@ export const DART_API: Record<string, string> = {
   "math.round": "x.round()",
   "math.clamp": "x.clamp(low, high)",
   "math.floorDiv": "(a / b).floor()",
+  "math.randomInt": "low + math.Random().nextInt(high - low + 1) · dart:math",
+  "math.log": "math.log(x).toInt() · dart:math",
+  "math.exp": "math.exp(x).toInt() · dart:math",
+  "math.sign": "x.sign",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -110,6 +125,8 @@ export const DART_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "list.contains(value)",
   "list.sum": "list.fold(0, (a, b) => a + b)",
+  "list.min": "list.reduce((a, b) => a < b ? a : b)",
+  "list.max": "list.reduce((a, b) => a > b ? a : b)",
   "list.indexOf": "list.indexOf(value)",
   "value.property": "object[\"field\"]",
   "method.call": "object.method(args)",
@@ -123,6 +140,11 @@ export const DART_API: Record<string, string> = {
   "str.repeat": "s * n",
   "str.charCode": "s.codeUnitAt(i)",
   "time.now": "DateTime.now().millisecondsSinceEpoch",
+  "env.get": "Platform.environment[name] · dart:io",
+  "file.read": "File(path).readAsStringSync() · dart:io",
+  "file.write": "File(path).writeAsStringSync(text) · dart:io",
+  "json.stringify": "jsonEncode(v) · dart:convert",
+  "json.parse": "jsonDecode(s) · dart:convert",
   "io.readline": "stdin.readLineSync() ?? \"\" · dart:io",
   "io.readNumber": "int.tryParse(stdin.readLineSync() ?? \"\") ?? 0",
 };
@@ -138,6 +160,10 @@ export const POWERSHELL_API: Record<string, string> = {
   "math.round": "[Math]::Round(x)",
   "math.clamp": "[Math]::Max(low, [Math]::Min(x, high))",
   "math.floorDiv": "[Math]::Floor(a / b)",
+  "math.randomInt": "Get-Random -Minimum low -Maximum (high + 1)",
+  "math.log": "[long] [Math]::Log(x)",
+  "math.exp": "[long] [Math]::Exp(x)",
+  "math.sign": "[Math]::Sign(x)",
   "math.bitOr": "a -bor b",
   "math.bitAnd": "a -band b",
   "math.bitXor": "a -bxor b",
@@ -161,6 +187,8 @@ export const POWERSHELL_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "list -contains value",
   "list.sum": "(list | Measure-Object -Sum).Sum",
+  "list.min": "(list | Measure-Object -Minimum).Minimum",
+  "list.max": "(list | Measure-Object -Maximum).Maximum",
   "list.indexOf": "[array]::IndexOf(list, value)",
   "value.property": "object[\"field\"]",
   "method.call": "object.Method(args)",
@@ -174,6 +202,11 @@ export const POWERSHELL_API: Record<string, string> = {
   "str.repeat": "s * n",
   "str.charCode": "[int][char](s[i])",
   "time.now": "[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()",
+  "env.get": "[Environment]::GetEnvironmentVariable(name)",
+  "file.read": "Get-Content -Raw -LiteralPath path",
+  "file.write": "Set-Content -LiteralPath path -NoNewline",
+  "json.stringify": "ConvertTo-Json -Compress",
+  "json.parse": "ConvertFrom-Json s",
   "io.readline": "Read-Host",
   "io.readNumber": "[long] (Read-Host)",
 };
@@ -188,6 +221,8 @@ export const BASH_API: Record<string, string> = {
   "math.round": "integer arithmetic has no fractions",
   "math.clamp": "$(( x < low ? low : (x > high ? high : x) ))",
   "math.floorDiv": "$(( a / b ))",
+  "math.randomInt": "$(( low + RANDOM % (high - low + 1) ))",
+  "math.sign": "$(( x > 0 ? 1 : (x < 0 ? -1 : 0) ))",
   "math.bitOr": "$(( a | b ))",
   "math.bitAnd": "$(( a & b ))",
   "math.bitXor": "$(( a ^ b ))",
@@ -205,6 +240,8 @@ export const BASH_API: Record<string, string> = {
   "str.substring": "$(studio_sub s start len)",
   "str.toText": "${v}",
   "str.toNumber": "$(( s ))",
+  "env.get": "$(printenv NAME)",
+  "file.read": "$(cat -- path)",
 };
 
 export const RUBY_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -218,6 +255,10 @@ export const RUBY_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x], ctx) => `${ctx.receiver(x)}.round`,
   "math.clamp": ([x, lo, hi]) => `[[${x}, ${lo}].max, ${hi}].min`,
   "math.floorDiv": ([a, b]) => `(${a}).div(${b})`,
+  "math.log": ([x]) => `Math.log(${x}).to_i`,
+  "math.exp": ([x]) => `Math.exp(${x}).to_i`,
+  "math.sign": ([x]) => `((${x}) <=> 0)`,
+  "math.randomInt": ([lo, hi]) => `rand(${lo}..${hi})`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -242,6 +283,8 @@ export const RUBY_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v], ctx) => `${ctx.receiver(l)}.include?(${v})`,
   "list.sum": ([l], ctx) => `${ctx.receiver(l)}.sum`,
+  "list.min": ([l], ctx) => `${ctx.receiver(l)}.min`,
+  "list.max": ([l], ctx) => `${ctx.receiver(l)}.max`,
   "list.indexOf": ([l, v], ctx) => `((${ctx.receiver(l)}.index(${v})) || -1)`,
   "value.property": ([object], ctx) => `${ctx.receiver(object)}["${memberName(ctx)}"]`,
   "method.call": (args, ctx) => {
@@ -262,6 +305,17 @@ export const RUBY_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.remove": ([l, i], ctx) => `${ctx.receiver(l)}.dup.tap { |copy| copy.delete_at(${i}) }`,
   "list.sortDescending": ([l], ctx) => `${ctx.receiver(l)}.sort.reverse`,
   "time.now": () => `(Time.now.to_f * 1000).to_i`,
+  "env.get": ([name]) => `(ENV[${name}] || "")`,
+  "file.read": ([path]) => `(File.exist?(${path}) ? File.read(${path}) : "")`,
+  "file.write": ([path, value]) => `(begin File.write(${path}, ${value}); true rescue false end)`,
+  "json.stringify": ([value], ctx) => {
+    ctx.use("json");
+    return `JSON.generate(${value})`;
+  },
+  "json.parse": ([text], ctx) => {
+    ctx.use("json");
+    return `JSON.parse(${text})`;
+  },
   "io.readline": () => `((gets || "")).chomp`,
   "io.readNumber": () => `gets.to_i`,
 };
@@ -289,6 +343,19 @@ export const DART_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x], ctx) => `${ctx.receiver(x)}.round()`,
   "math.clamp": ([x, lo, hi], ctx) => `${ctx.receiver(x)}.clamp(${lo}, ${hi})`,
   "math.floorDiv": ([a, b]) => `((${a}) / (${b})).floor()`,
+  "math.log": ([x], ctx) => {
+    ctx.use("dart:math");
+    return `math.log(${x}).toInt()`;
+  },
+  "math.exp": ([x], ctx) => {
+    ctx.use("dart:math");
+    return `math.exp(${x}).toInt()`;
+  },
+  "math.sign": ([x]) => `(${x}).sign`,
+  "math.randomInt": ([lo, hi], ctx) => {
+    ctx.use("dart:math");
+    return `((${lo}) + math.Random().nextInt((${hi}) - (${lo}) + 1))`;
+  },
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -313,6 +380,10 @@ export const DART_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v], ctx) => `${ctx.receiver(l)}.contains(${v})`,
   "list.sum": ([l], ctx) => `${ctx.receiver(l)}.fold(0, (a, b) => a + b)`,
+  "list.min": ([l], ctx) =>
+    `${ctx.receiver(l)}.map((v) => v as num).reduce((a, b) => a < b ? a : b)`,
+  "list.max": ([l], ctx) =>
+    `${ctx.receiver(l)}.map((v) => v as num).reduce((a, b) => a > b ? a : b)`,
   "list.indexOf": ([l, v], ctx) => `${ctx.receiver(l)}.indexOf(${v})`,
   "value.property": ([object], ctx) => `${ctx.receiver(object)}["${memberName(ctx)}"]`,
   "method.call": (args, ctx) => {
@@ -330,6 +401,26 @@ export const DART_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.repeat": ([s, n]) => `((${s}) * (${n}))`,
   "str.charCode": ([s, i], ctx) => `${ctx.receiver(s)}.codeUnitAt(${i})`,
   "time.now": () => `DateTime.now().millisecondsSinceEpoch`,
+  "env.get": ([name], ctx) => {
+    ctx.use("dart:io");
+    return `(Platform.environment[${name}] ?? "")`;
+  },
+  "file.read": ([path], ctx) => {
+    ctx.use("dart:io");
+    return `(File(${path}).existsSync() ? File(${path}).readAsStringSync() : "")`;
+  },
+  "file.write": ([path, value], ctx) => {
+    ctx.use("dart:io");
+    return `(() { try { File(${path}).writeAsStringSync(${value}); return true; } catch (_) { return false; } })()`;
+  },
+  "json.stringify": ([value], ctx) => {
+    ctx.use("dart:convert");
+    return `jsonEncode(${value})`;
+  },
+  "json.parse": ([text], ctx) => {
+    ctx.use("dart:convert");
+    return `jsonDecode(${text})`;
+  },
   "io.readline": (_args, ctx) => {
     ctx.use("dart:io");
     return `(stdin.readLineSync() ?? "")`;
@@ -351,6 +442,10 @@ export const POWERSHELL_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x]) => `[Math]::Round(${x})`,
   "math.clamp": ([x, lo, hi]) => `[Math]::Max(${lo}, [Math]::Min(${x}, ${hi}))`,
   "math.floorDiv": ([a, b]) => `[Math]::Floor((${a}) / (${b}))`,
+  "math.log": ([x]) => `[long] [Math]::Log(${x})`,
+  "math.exp": ([x]) => `[long] [Math]::Exp(${x})`,
+  "math.sign": ([x]) => `[Math]::Sign(${x})`,
+  "math.randomInt": ([lo, hi]) => `(Get-Random -Minimum ${lo} -Maximum ((${hi}) + 1))`,
   "math.bitOr": ([a, b]) => `(${a} -bor ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} -band ${b})`,
   "math.bitXor": ([a, b]) => `(${a} -bxor ${b})`,
@@ -374,6 +469,8 @@ export const POWERSHELL_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v], ctx) => `(${ctx.receiver(l)} -contains ${v})`,
   "list.sum": ([l], ctx) => `(${ctx.receiver(l)} | Measure-Object -Sum).Sum`,
+  "list.min": ([l], ctx) => `(${ctx.receiver(l)} | Measure-Object -Minimum).Minimum`,
+  "list.max": ([l], ctx) => `(${ctx.receiver(l)} | Measure-Object -Maximum).Maximum`,
   "list.indexOf": ([l, v], ctx) => `[array]::IndexOf(${ctx.receiver(l)}, ${v})`,
   "value.property": ([object], ctx) => `${ctx.receiver(object)}["${memberName(ctx)}"]`,
   "method.call": (args, ctx) => {
@@ -392,6 +489,13 @@ export const POWERSHELL_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.repeat": ([s, n]) => `((${s}) * (${n}))`,
   "str.charCode": ([s, i], ctx) => `[int][char]((${ctx.receiver(s)})[${i}])`,
   "time.now": () => `[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()`,
+  "env.get": ([name]) => `[string] [Environment]::GetEnvironmentVariable(${name})`,
+  "file.read": ([path]) =>
+    `(if (Test-Path -LiteralPath ${path}) { Get-Content -Raw -LiteralPath ${path} } else { "" })`,
+  "file.write": ([path, value]) =>
+    `(try { Set-Content -LiteralPath ${path} -Value ${value} -NoNewline; $true } catch { $false })`,
+  "json.stringify": ([value]) => `(ConvertTo-Json -InputObject ${value} -Compress)`,
+  "json.parse": ([text]) => `(ConvertFrom-Json ${text})`,
   "list.insert": ([l, i, v], ctx) =>
     `@(@(${ctx.receiver(l)})[0..((${i}) - 1)] + @(${v}) + @(${ctx.receiver(l)})[${i}..(${ctx.receiver(l)}.Count - 1)])`,
   "list.sortDescending": ([l], ctx) => `@(${ctx.receiver(l)} | Sort-Object -Descending)`,
@@ -410,6 +514,9 @@ export const BASH_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.clamp": ([x, lo, hi]) =>
     `$(( (${x}) < (${lo}) ? (${lo}) : ((${x}) > (${hi}) ? (${hi}) : (${x})) ))`,
   "math.floorDiv": ([a, b]) => `$(( (${a}) / (${b}) ))`,
+  "math.sign": ([x]) => `$(( (${x}) > 0 ? 1 : ((${x}) < 0 ? -1 : 0) ))`,
+  "math.randomInt": ([lo, hi]) =>
+    `$(( (${lo}) + RANDOM % ((${hi}) - (${lo}) + 1) ))`,
   "math.bitOr": ([a, b]) => `$(( (${a}) | (${b}) ))`,
   "math.bitAnd": ([a, b]) => `$(( (${a}) & (${b}) ))`,
   "math.bitXor": ([a, b]) => `$(( (${a}) ^ (${b}) ))`,
@@ -427,6 +534,8 @@ export const BASH_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.substring": ([s, start, len]) => `$(studio_sub "${s}" ${start} ${len})`,
   "str.toText": ([v]) => `${v}`,
   "str.toNumber": ([s]) => `$(( ${s} ))`,
+  "env.get": ([name]) => `$(printenv ${name})`,
+  "file.read": ([path]) => `$(cat -- ${path} 2>/dev/null)`,
 };
 
 /** Put the four tables onto the shared catalog, TypeScript-style. */
@@ -441,6 +550,10 @@ export const SWIFT_API: Record<string, string> = {
   "math.round": "x.rounded()",
   "math.clamp": "min(max(x, low), high)",
   "math.floorDiv": "((a) / (b)).rounded(.down)",
+  "math.randomInt": "Int.random(in: low...high)",
+  "math.log": "Int(log(Double(x)))",
+  "math.exp": "Int(exp(Double(x)))",
+  "math.sign": "x.signum()",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -464,6 +577,8 @@ export const SWIFT_API: Record<string, string> = {
   "list.get": "list[i]",
   "list.contains": "list.contains(value)",
   "list.sum": "list.reduce(0, +)",
+  "list.min": "list.min() ?? 0",
+  "list.max": "list.max() ?? 0",
   "list.indexOf": "(list.firstIndex(of: value) ?? -1)",
   "value.property": "object[\"field\"]",
   "method.call": "object.method(args)",
@@ -477,6 +592,11 @@ export const SWIFT_API: Record<string, string> = {
   "str.repeat": "String(repeating: s, count: n)",
   "str.charCode": "Array(s)[i].asciiValue",
   "time.now": "Int64(Date().timeIntervalSince1970 * 1000)",
+  "env.get": "ProcessInfo.processInfo.environment[name] · Foundation",
+  "file.read": "String(contentsOfFile: path, encoding: .utf8)",
+  "file.write": "text.write(toFile: path, atomically: true, encoding: .utf8)",
+  "json.stringify": "JSONSerialization.data(withJSONObject:)",
+  "json.parse": "JSONSerialization.jsonObject(with:)",
   "io.readline": "readLine() ?? \"\"",
   "io.readNumber": "Int(readLine() ?? \"\") ?? 0",
 };
@@ -492,6 +612,10 @@ export const SWIFT_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x], ctx) => `${ctx.receiver(x)}.rounded()`,
   "math.clamp": ([x, lo, hi]) => `min(max(${x}, ${lo}), ${hi})`,
   "math.floorDiv": ([a, b]) => `Int((Double(${a}) / Double(${b})).rounded(.down))`,
+  "math.log": ([x]) => `Int(log(Double(${x})))`,
+  "math.exp": ([x]) => `Int(exp(Double(${x})))`,
+  "math.sign": ([x], ctx) => `(${ctx.receiver(x)}).signum()`,
+  "math.randomInt": ([lo, hi]) => `Int.random(in: ${lo}...${hi})`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -517,6 +641,8 @@ export const SWIFT_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i], ctx) => `${ctx.receiver(l)}[${i}]`,
   "list.contains": ([l, v], ctx) => `${ctx.receiver(l)}.contains(${v})`,
   "list.sum": ([l], ctx) => `${ctx.receiver(l)}.reduce(0, +)`,
+  "list.min": ([l], ctx) => `(${ctx.receiver(l)}.min() ?? 0)`,
+  "list.max": ([l], ctx) => `(${ctx.receiver(l)}.max() ?? 0)`,
   "list.indexOf": ([l, v], ctx) => `(${ctx.receiver(l)}.firstIndex(of: ${v}) ?? -1)`,
   "value.property": ([object], ctx) => `${ctx.receiver(object)}["${memberName(ctx)}"]`,
   "list.slice": ([l, start, stop], ctx) => `Array(${ctx.receiver(l)}[${start}..<${stop}])`,
@@ -529,6 +655,15 @@ export const SWIFT_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.charCode": ([s, i], ctx) =>
     `(Array(${s})[${i}].asciiValue.map { Int64($0) } ?? 0)`,
   "time.now": () => `Int64(Date().timeIntervalSince1970 * 1000)`,
+  "env.get": ([name]) => `(ProcessInfo.processInfo.environment[${name}] ?? "")`,
+  "file.read": ([path]) =>
+    `((try? String(contentsOfFile: ${path}, encoding: .utf8)) ?? "")`,
+  "file.write": ([path, value]) =>
+    `((try? (${value}).write(toFile: ${path}, atomically: true, encoding: .utf8)) != nil)`,
+  "json.stringify": ([value]) =>
+    `((try? JSONSerialization.data(withJSONObject: ${value}, options: [.fragmentsAllowed])).flatMap { String(data: $0, encoding: .utf8) } ?? "")`,
+  "json.parse": ([text]) =>
+    `((try? JSONSerialization.jsonObject(with: Data((${text}).utf8), options: [.fragmentsAllowed])) ?? "")`,
   "list.insert": ([l, i, v], ctx) =>
     `{ var __c = ${ctx.receiver(l)}; __c.insert(${v}, at: ${i}); return __c }()`,
   "list.sortDescending": ([l], ctx) => `${ctx.receiver(l)}.sorted(by: >)`,
@@ -547,6 +682,10 @@ export const PASCAL_API: Record<string, string> = {
   "math.round": "Round(x)",
   "math.clamp": "Min(Max(x, low), high)",
   "math.floorDiv": "Floor(a / b)",
+  "math.randomInt": "low + Random(high - low + 1)",
+  "math.log": "Trunc(Ln(x))",
+  "math.exp": "Trunc(Exp(x))",
+  "math.sign": "Sign(x)",
   "math.bitOr": "a or b",
   "math.bitAnd": "a and b",
   "math.bitXor": "a xor b",
@@ -564,6 +703,7 @@ export const PASCAL_API: Record<string, string> = {
   "str.substring": "Copy(s, start + 1, len)",
   "str.toText": "StudioNum(v)",
   "str.toNumber": "StrToFloat(s)",
+  "env.get": "GetEnvironmentVariable(name)",
 };
 
 export const PASCAL_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -577,6 +717,10 @@ export const PASCAL_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x]) => `Round(${x})`,
   "math.clamp": ([x, lo, hi]) => `Min(Max(${x}, ${lo}), ${hi})`,
   "math.floorDiv": ([a, b]) => `Floor(${a} / ${b})`,
+  "math.log": ([x]) => `Trunc(Ln(${x}))`,
+  "math.exp": ([x]) => `Trunc(Exp(${x}))`,
+  "math.sign": ([x]) => `Sign(${x})`,
+  "math.randomInt": ([lo, hi]) => `(${lo} + Random((${hi}) - (${lo}) + 1))`,
   "math.bitOr": ([a, b]) => `(${a} or ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} and ${b})`,
   "math.bitXor": ([a, b]) => `(${a} xor ${b})`,
@@ -595,6 +739,7 @@ export const PASCAL_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.substring": ([s, start, len], ctx) => `Copy(${ctx.receiver(s)}, ${start} + 1, ${len})`,
   "str.toText": ([v]) => `StudioNum(${v})`,
   "str.toNumber": ([s], ctx) => `StrToFloat(${ctx.receiver(s)})`,
+  "env.get": ([name]) => `GetEnvironmentVariable(${name})`,
 };
 
 export function attachScriptingTargets(

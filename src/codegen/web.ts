@@ -146,7 +146,9 @@ const jsConfig = (typescript: boolean) => ({
     // A standard-library node can need a Node module, such as node:fs for a
     // synchronous read of stdin. Only the module it names is imported.
     const modules = [...info.imports].map((name) =>
-      name === "node:fs" ? 'import { readFileSync } from "node:fs";' : `import "${name}";`,
+      name === "node:fs"
+        ? 'import { existsSync, readFileSync, writeFileSync } from "node:fs";'
+        : `import "${name}";`,
     );
     const lines: string[] = [...info.directives, ...modules];
     if (lines.length) lines.push("");

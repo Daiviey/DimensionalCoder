@@ -635,6 +635,29 @@ const asText = (entry: ObjectEntry, convert: (value: string) => string) =>
  */
 const CPP_TEXT_HELPERS: HelperUnit[] = [
   [
+    "studio_read_file(",
+    [
+      "inline std::string studio_read_file(const std::string& path) {",
+      "    std::ifstream in(path, std::ios::binary);",
+      "    if (!in) return \"\";",
+      "    std::ostringstream text;",
+      "    text << in.rdbuf();",
+      "    return text.str();",
+      "}",
+    ],
+  ],
+  [
+    "studio_write_file(",
+    [
+      "inline bool studio_write_file(const std::string& path, const std::string& text) {",
+      "    std::ofstream out(path, std::ios::binary);",
+      "    if (!out) return false;",
+      "    out << text;",
+      "    return true;",
+      "}",
+    ],
+  ],
+  [
     "studio_repeat(",
     [
       "inline std::string studio_repeat(const std::string& text, long long times) {",
@@ -901,14 +924,33 @@ const CPP_HELPERS: HelperUnit[] = [
 const CPP_INCLUDES: [line: string, needs: string[]][] = [
   [
     "#include <algorithm>",
-    ["std::sort(", "std::reverse(", "std::find", "std::min(", "std::max(", "std::clamp("],
+    [
+      "std::sort(",
+      "std::reverse(",
+      "std::find",
+      "std::min(",
+      "std::max(",
+      "std::clamp(",
+      "std::min_element(",
+      "std::max_element(",
+    ],
   ],
   ["#include <cctype>", ["std::toupper(", "std::tolower("]],
   [
     "#include <cmath>",
-    ["std::ceil(", "std::floor(", "std::round(", "std::sqrt(", "std::pow(", "std::fabs("],
+    [
+      "std::ceil(",
+      "std::floor(",
+      "std::round(",
+      "std::sqrt(",
+      "std::pow(",
+      "std::fabs(",
+      "std::log(",
+      "std::exp(",
+    ],
   ],
-  ["#include <cstdlib>", ["std::abs(", "std::exit"]],
+  ["#include <cstdlib>", ["std::abs(", "std::exit", "std::rand(", "std::getenv("]],
+  ["#include <fstream>", ["std::ifstream", "std::ofstream"]],
   ["#include <exception>", ["std::exception"]],
   ["#include <functional>", ["std::function<"]],
   ["#include <iostream>", ["std::cout", "std::cerr", "std::cin", "std::endl"]],
@@ -921,6 +963,28 @@ const CPP_INCLUDES: [line: string, needs: string[]][] = [
 ];
 
 const CS_HELPERS: HelperUnit[] = [
+  [
+    "StudioMin(",
+    [
+      "static int StudioMin(List<int> v) { if (v.Count == 0) return 0; var best = v[0]; foreach (var item in v) if (item < best) best = item; return best; }",
+    ],
+  ],
+  [
+    "StudioMax(",
+    [
+      "static int StudioMax(List<int> v) { if (v.Count == 0) return 0; var best = v[0]; foreach (var item in v) if (item > best) best = item; return best; }",
+    ],
+  ],
+  [
+    "StudioReadFile(",
+    ['static string StudioReadFile(string path) { try { return System.IO.File.ReadAllText(path); } catch { return ""; } }'],
+  ],
+  [
+    "StudioWriteFile(",
+    [
+      "static bool StudioWriteFile(string path, string text) { try { System.IO.File.WriteAllText(path, text); return true; } catch { return false; } }",
+    ],
+  ],
   [
     "StudioAppend(",
     [
@@ -986,6 +1050,53 @@ const GO_PACKAGES: [needle: string, pkg: string][] = [
 ];
 
 const GO_HELPERS: HelperUnit[] = [
+  [
+    "studioJson(",
+    [
+      "// JSON text for any canvas value: numbers, text, booleans, lists, records.",
+      "func studioJson(value any) string {",
+      "    data, err := json.Marshal(value)",
+      "    if err != nil {",
+      '	return ""',
+      "    }",
+      "    return string(data)",
+      "}",
+    ],
+  ],
+  [
+    "studioParseJson(",
+    [
+      "// A parsed JSON value keeps Go's own dynamic shape: map, slice, string,",
+      "// float64 or bool, and nil when the text is not JSON.",
+      "func studioParseJson(text string) any {",
+      "    var value any",
+      "    if json.Unmarshal([]byte(text), &value) != nil {",
+      "        return nil",
+      "    }",
+      "    return value",
+      "}",
+    ],
+  ],
+  [
+    "studioReadFile(",
+    [
+      "func studioReadFile(path string) string {",
+      "    data, err := os.ReadFile(path)",
+      "    if err != nil {",
+      '        return ""',
+      "    }",
+      "    return string(data)",
+      "}",
+    ],
+  ],
+  [
+    "studioWriteFile(",
+    [
+      "func studioWriteFile(path string, text string) bool {",
+      "    return os.WriteFile(path, []byte(text), 0644) == nil",
+      "}",
+    ],
+  ],
   [
     "studioList(",
     [
@@ -1132,6 +1243,31 @@ const javaListItems = (raw: string) =>
  */
 const JAVA_HELPERS: HelperUnit[] = [
   [
+    "StudioReadFile(",
+    [
+      "static String StudioReadFile(String path) {",
+      "    try {",
+      "        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), java.nio.charset.StandardCharsets.UTF_8);",
+      "    } catch (Exception error) {",
+      '        return "";',
+      "    }",
+      "}",
+    ],
+  ],
+  [
+    "StudioWriteFile(",
+    [
+      "static boolean StudioWriteFile(String path, String text) {",
+      "    try {",
+      "        java.nio.file.Files.write(java.nio.file.Paths.get(path), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));",
+      "        return true;",
+      "    } catch (Exception error) {",
+      "        return false;",
+      "    }",
+      "}",
+    ],
+  ],
+  [
     "studioAppend(",
     [
       "static List<Long> studioAppend(List<Long> v, long value) { List<Long> copy = new ArrayList<>(v); copy.add(value); return copy; }",
@@ -1241,6 +1377,35 @@ const RUST_HELPERS: HelperUnit[] = [
       "        return text.clone();",
       "    }",
       '    String::from("error")',
+      "}",
+    ],
+  ],
+  [
+    "studio_rand(",
+    [
+      "/// A tiny xorshift generator, seeded from the clock on first use, because",
+      "/// Rust's standard library ships no random number generator.",
+      "fn studio_rand(low: i64, high: i64) -> i64 {",
+      "    use std::cell::Cell;",
+      "    use std::time::{SystemTime, UNIX_EPOCH};",
+      "    thread_local!(static STUDIO_SEED: Cell<u64> = Cell::new(0));",
+      "    let span = (high - low + 1).max(1) as u64;",
+      "    let drawn = STUDIO_SEED.with(|cell| {",
+      "        let mut x = cell.get();",
+      "        if x == 0 {",
+      "            x = SystemTime::now()",
+      "                .duration_since(UNIX_EPOCH)",
+      "                .map(|d| d.as_nanos() as u64)",
+      "                .unwrap_or(0x9E3779B97F4A7C15)",
+      "                | 1;",
+      "        }",
+      "        x ^= x << 13;",
+      "        x ^= x >> 7;",
+      "        x ^= x << 17;",
+      "        cell.set(x);",
+      "        x",
+      "    });",
+      "    low + (drawn % span) as i64",
       "}",
     ],
   ],

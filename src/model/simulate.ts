@@ -413,6 +413,50 @@ class Simulator {
         return Math.max(toNumber(arg(0)), toNumber(arg(1)));
       case "math.pow":
         return toNumber(arg(0)) ** toNumber(arg(1));
+      case "math.log":
+        return Math.floor(Math.log(toNumber(arg(0))));
+      case "math.exp":
+        return Math.floor(Math.exp(toNumber(arg(0))));
+      case "math.sign":
+        return Math.sign(toNumber(arg(0)));
+      case "list.min": {
+        const items = asList(arg(0)).map(toNumber);
+        return items.length ? Math.min(...items) : 0;
+      }
+      case "list.max": {
+        const items = asList(arg(0)).map(toNumber);
+        return items.length ? Math.max(...items) : 0;
+      }
+      // The canvas cannot look at the machine's environment or disk, so these
+      // read as unset and unwritten during Simulate instead of guessing.
+      case "env.get":
+      case "file.read":
+        return "";
+      case "file.write":
+        return false;
+      // JSON is text: the simulation writes it the way the generated targets do,
+      // compact and with the same escaping, and parses it back when it can.
+      case "json.stringify": {
+        const value = arg(0);
+        try {
+          return JSON.stringify(value) ?? "";
+        } catch {
+          return "";
+        }
+      }
+      case "json.parse": {
+        try {
+          return JSON.parse(String(arg(0)));
+        } catch {
+          return undefined;
+        }
+      }
+      case "math.randomInt": {
+        const low = toNumber(arg(0));
+        const high = toNumber(arg(1));
+        const span = Math.floor(high) - Math.floor(low) + 1;
+        return span > 0 ? Math.floor(low) + Math.floor(Math.random() * span) : Math.floor(low);
+      }
       default:
         return undefined;
     }

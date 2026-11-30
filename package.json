@@ -8,7 +8,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:libraries && npm run check:presets && npm run check:generated && npm run check:rpg-rules && npm run check:coverage && npm run check:programs && npm run check:toolchains && npm run check:import-cases && tsc --noEmit && vite build",
+    "build": "npm run check:libraries && npm run check:concepts && npm run check:presets && npm run check:generated && npm run check:rpg-rules && npm run check:coverage && npm run check:programs && npm run check:toolchains && npm run check:import-cases && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "electron": "electron .",
@@ -17,6 +17,7 @@
     "build:exe": "npm run build && electron-builder --win portable",
     "docs:nodes": "tsx scripts/generate-node-docs.ts",
     "check:libraries": "tsx scripts/check-libraries.ts",
+    "check:concepts": "tsx scripts/check-concepts.ts",
     "check:presets": "tsx scripts/check-presets.ts",
     "check:generated": "tsx scripts/check-generated.ts",
     "check:coverage": "tsx scripts/check-coverage.ts",

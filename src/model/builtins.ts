@@ -61,6 +61,13 @@ export interface BuiltinSpec {
    * a For Each over the result binds a String.
    */
   outputElement?: PortType;
+  /**
+   * The operation changes something outside the graph (a file, a device). Such
+   * a node is a statement: it carries exec pins, is emitted where it sits in the
+   * flow, and has no output pin, so its effect never depends on something
+   * reading a result. A value node with no effect stays expression-only.
+   */
+  sideEffect?: boolean;
 }
 
 const num = (id: string, label: string): PortDef => ({ id, label, type: "number" });
@@ -391,6 +398,149 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     },
   },
 
+  {
+    id: "math.randomInt",
+    label: "Random Integer",
+    domain: "Math",
+    group: "Random",
+    summary: "A whole number chosen at random from a range.",
+    description:
+      "Returns a random whole number between Minimum and Maximum, both ends included (the rule Python's `random.randint` follows). A fresh value is drawn every time the node runs, so a Random Integer inside a loop rolls once per iteration. The bounds are read at run time, so a computed range works. An empty range (Maximum below Minimum) is an error in the targets that validate it and returns Minimum in the ones that do not, which is why the seed state is left to the target's own runtime instead of being faked here.",
+    params: [num("low", "Minimum"), num("high", "Maximum")],
+    output: numberOut(),
+    api: {
+      python: "random.randint(low, high) · import random",
+      cpp: "low + std::rand() % (high - low + 1) · <cstdlib>",
+      csharp: "Random.Shared.NextInt64(low, high + 1)",
+      go: "low + rand.Int63n(high - low + 1) · math/rand",
+      rust: "studio_rand(low, high) · xorshift helper",
+      java: "ThreadLocalRandom.current().nextLong(low, high + 1)",
+      sql: "floor(random() * (high - low + 1)) + low",
+      asm: "rdtsc % range + low",
+    },
+    emit: {
+      python: ([lo, hi], ctx) => {
+        ctx.use("random");
+        return `random.randint(${lo}, ${hi})`;
+      },
+      cpp: ([lo, hi]) => `((${lo}) + std::rand() % ((${hi}) - (${lo}) + 1))`,
+      csharp: ([lo, hi]) => `Random.Shared.NextInt64(${lo}, (${hi}) + 1)`,
+      go: ([lo, hi], ctx) => {
+        ctx.use("math/rand");
+        return `((${lo}) + rand.Int63n((${hi}) - (${lo}) + 1))`;
+      },
+      rust: ([lo, hi]) => `studio_rand(${lo}, ${hi})`,
+      java: ([lo, hi]) =>
+        `java.util.concurrent.ThreadLocalRandom.current().nextLong(${lo}, (${hi}) + 1)`,
+      sql: ([lo, hi]) =>
+        `((floor(random() * ((${hi}) - (${lo}) + 1)) + (${lo}))::bigint)`,
+      // rdtsc is the only entropy source a syscall-free program has: its low
+      // bits change between reads, and one modulo maps them into the range.
+      asm: ([lo, hi]) =>
+        `${lo}\n${hi}\npopq %rcx\npopq %rsi\nsubq %rsi, %rcx\nincq %rcx\nrdtsc\nshlq $32, %rdx\norq %rdx, %rax\nxorq %rdx, %rdx\ndivq %rcx\nmovq %rdx, %rax\naddq %rsi, %rax\npushq %rax`,
+    },
+  },
+  {
+    id: "math.log",
+    label: "Natural Log",
+    domain: "Math",
+    group: "Analysis",
+    summary: "Natural logarithm of a value, as a whole number.",
+    description:
+      "Returns the natural logarithm of Value (the power e must be raised to), truncated toward zero so it fits the canvas' whole-number value type: the natural log of 100 is 4. Divide two logs for a logarithm in another base. A value of zero or below has no logarithm, so keep the input positive; the targets that raise report it and the floating-point ones truncate to a huge negative number.",
+    params: unary("x", "Value"),
+    output: numberOut(),
+    api: {
+      python: "int(math.log(x)) · import math",
+      cpp: "std::log(x) as long long · <cmath>",
+      csharp: "(long) Math.Log(x)",
+      go: "int64(math.Log(float64(x))) · math",
+      rust: "(x as f64).ln() as i64",
+      java: "(long) Math.log(x)",
+      sql: "floor(ln(x))::bigint",
+    },
+    emit: {
+      python: ([x], ctx) => {
+        ctx.use("math");
+        return `int(math.log(${x}))`;
+      },
+      cpp: ([x]) => `static_cast<long long>(std::log(${x}))`,
+      csharp: ([x]) => `(long) Math.Log(${x})`,
+      go: ([x], ctx) => {
+        ctx.use("math");
+        return `int64(math.Log(float64(${x})))`;
+      },
+      rust: ([x]) => `((${x}) as f64).ln() as i64`,
+      java: ([x]) => `(long) Math.log(${x})`,
+      sql: ([x]) => `floor(ln((${x})::double precision))::bigint`,
+    },
+  },
+  {
+    id: "math.exp",
+    label: "Exponential",
+    domain: "Math",
+    group: "Analysis",
+    summary: "e raised to a power, as a whole number.",
+    description:
+      "Returns e raised to Value, truncated toward zero: the inverse of Natural Log, and the way compound growth, decay and probability weights are computed. Power with e as the base computes the same value with a general exponentiation routine.",
+    params: unary("x", "Value"),
+    output: numberOut(),
+    api: {
+      python: "int(math.exp(x)) · import math",
+      cpp: "std::exp(x) as long long · <cmath>",
+      csharp: "(long) Math.Exp(x)",
+      go: "int64(math.Exp(float64(x))) · math",
+      rust: "(x as f64).exp() as i64",
+      java: "(long) Math.exp(x)",
+      sql: "floor(exp(x))::bigint",
+    },
+    emit: {
+      python: ([x], ctx) => {
+        ctx.use("math");
+        return `int(math.exp(${x}))`;
+      },
+      cpp: ([x]) => `static_cast<long long>(std::exp(${x}))`,
+      csharp: ([x]) => `(long) Math.Exp(${x})`,
+      go: ([x], ctx) => {
+        ctx.use("math");
+        return `int64(math.Exp(float64(${x})))`;
+      },
+      rust: ([x]) => `((${x}) as f64).exp() as i64`,
+      java: ([x]) => `(long) Math.exp(${x})`,
+      sql: ([x]) => `floor(exp((${x})::double precision))::bigint`,
+    },
+  },
+  {
+    id: "math.sign",
+    label: "Sign",
+    domain: "Math",
+    group: "Analysis",
+    summary: "-1, 0 or 1 depending on a value's sign.",
+    description:
+      "Returns -1 for a negative value, 0 for zero and 1 for a positive one. The compact way to branch on direction without writing two comparisons: multiply by it to apply a sign, compare it to detect a crossing point, or add it to a counter to step toward a target.",
+    params: unary("x", "Value"),
+    output: numberOut(),
+    api: {
+      python: "1 if x > 0 else (0 if x == 0 else -1)",
+      cpp: "x > 0 ? 1 : (x < 0 ? -1 : 0)",
+      csharp: "Math.Sign(x)",
+      go: "inline comparison",
+      rust: "x.signum()",
+      java: "Long.signum(x)",
+      sql: "sign(x)::bigint",
+    },
+    emit: {
+      python: ([x]) => `(1 if (${x}) > 0 else (0 if (${x}) == 0 else -1))`,
+      cpp: ([x]) => `(((${x}) > 0) ? 1 : (((${x}) < 0) ? -1 : 0))`,
+      csharp: ([x]) => `Math.Sign(${x})`,
+      go: ([x]) =>
+        `func() int64 { if ((${x}) > 0) { return 1 }; if ((${x}) < 0) { return -1 }; return 0 }()`,
+      // The literal type is not annotated, so the cast names it for `signum`.
+      rust: ([x]) => `((${x}) as i64).signum()`,
+      java: ([x]) => `Long.signum(${x})`,
+      sql: ([x]) => `(sign(${x})::bigint)`,
+    },
+  },
   {
     id: "math.floorDiv",
     label: "Floor Divide",
@@ -1105,6 +1255,70 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
     },
   },
   {
+    id: "list.min",
+    label: "List Minimum",
+    domain: "Data Structures",
+    group: "Aggregate",
+    summary: "The smallest item in a list.",
+    description:
+      "Returns the smallest number in the list: the lowest score, the earliest reading, the floor of a range. An empty list has no minimum, so the compiled targets return 0 and Python raises ValueError; guard with List Length when the list can be empty.",
+    params: [list("list", "List")],
+    output: numberOut("Smallest"),
+    api: {
+      python: "min(list)",
+      cpp: "studio_min(list)",
+      csharp: "StudioMin(list)",
+      go: "slices.Min(list) · Go 1.21+",
+      rust: "list.iter().min()",
+      java: "Collections.min(list)",
+      sql: "min(x) over unnest(list)",
+    },
+    emit: {
+      python: ([l]) => `min(${l})`,
+      cpp: ([l]) => `studio_min(${l})`,
+      csharp: ([l]) => `StudioMin(${l})`,
+      go: ([l], ctx) => {
+        ctx.use("slices");
+        return `slices.Min(${l})`;
+      },
+      rust: ([l]) => `*(${l}).iter().min().unwrap_or(&0)`,
+      java: ([l]) => `java.util.Collections.min(${l})`,
+      sql: ([l]) => `COALESCE((SELECT min(x)::bigint FROM unnest(${l}) AS x), 0)`,
+    },
+  },
+  {
+    id: "list.max",
+    label: "List Maximum",
+    domain: "Data Structures",
+    group: "Aggregate",
+    summary: "The largest item in a list.",
+    description:
+      "Returns the largest number in the list: the highest score, the peak reading, the ceiling of a range. An empty list has no maximum, so the compiled targets return 0 and Python raises ValueError; guard with List Length when the list can be empty.",
+    params: [list("list", "List")],
+    output: numberOut("Largest"),
+    api: {
+      python: "max(list)",
+      cpp: "studio_max(list)",
+      csharp: "StudioMax(list)",
+      go: "slices.Max(list) · Go 1.21+",
+      rust: "list.iter().max()",
+      java: "Collections.max(list)",
+      sql: "max(x) over unnest(list)",
+    },
+    emit: {
+      python: ([l]) => `max(${l})`,
+      cpp: ([l]) => `studio_max(${l})`,
+      csharp: ([l]) => `StudioMax(${l})`,
+      go: ([l], ctx) => {
+        ctx.use("slices");
+        return `slices.Max(${l})`;
+      },
+      rust: ([l]) => `*(${l}).iter().max().unwrap_or(&0)`,
+      java: ([l]) => `java.util.Collections.max(${l})`,
+      sql: ([l]) => `COALESCE((SELECT max(x)::bigint FROM unnest(${l}) AS x), 0)`,
+    },
+  },
+  {
     id: "list.indexOf",
     label: "List Find",
     domain: "Data Structures",
@@ -1591,6 +1805,204 @@ export const BUILTIN_SPECS: BuiltinSpec[] = [
       rust: () =>
         `std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)`,
       java: () => `System.currentTimeMillis()`,
+    },
+  },
+  // ---------------- Data: JSON ----------------
+  {
+    id: "json.stringify",
+    label: "To JSON",
+    domain: "Data",
+    group: "JSON",
+    summary: "Write a value as compact JSON text.",
+    description:
+      "Serialises the value to JSON: a record becomes `{\"a\":1}`, a list `[1,2]`, text is quoted, and booleans become `true`/`false`. The output is compact, with no spaces after `:` or `,`, so the same graph writes the same bytes in every target here. Use it to save state with Write File, to build a log line, or as the body of a request.",
+    params: [any("value", "Value")],
+    output: stringOut("JSON"),
+    api: {
+      python: 'json.dumps(v, separators=(",", ":")) · import json',
+      csharp: "JsonSerializer.Serialize(v) · System.Text.Json",
+      go: "studioJson(v) · encoding/json",
+      swift: "JSONSerialization.data(withJSONObject:)",
+      sql: "to_jsonb(v)::text",
+      javascript: "JSON.stringify(v)",
+      php: "json_encode(v)",
+      ruby: "JSON.generate(v) · require \"json\"",
+      dart: "jsonEncode(v) · dart:convert",
+      powershell: "ConvertTo-Json -Compress",
+    },
+    emit: {
+      python: ([value], ctx) => {
+        ctx.use("json");
+        return `json.dumps(${value}, separators=(",", ":"))`;
+      },
+      csharp: ([value]) => `System.Text.Json.JsonSerializer.Serialize(${value})`,
+      go: ([value], ctx) => {
+        ctx.use("encoding/json");
+        return `studioJson(${value})`;
+      },
+      swift: ([value]) =>
+        `((try? JSONSerialization.data(withJSONObject: ${value}, options: [.fragmentsAllowed])).flatMap { String(data: $0, encoding: .utf8) } ?? "")`,
+      sql: ([value]) => `(to_jsonb(${value}))::text`,
+    },
+  },
+  {
+    id: "json.parse",
+    label: "From JSON",
+    domain: "Data",
+    group: "JSON",
+    summary: "Read JSON text as a value.",
+    description:
+      "Parses JSON text into a value: an object becomes a record, an array a list, a number a number. Only targets with a dynamic value can return one (Python, Go, JavaScript, TypeScript, PHP, Ruby, Dart, PowerShell and SQL); a typed target would have to invent a record shape, so the node is hidden there. Malformed text raises in Python and JavaScript and reads as no value in Go, PHP, Ruby, Dart and SQL.",
+    params: [text("text", "JSON")],
+    output: anyOut("Value"),
+    api: {
+      python: "json.loads(s) · import json",
+      go: "studioParseJson(s) · encoding/json",
+      sql: "s::jsonb",
+      javascript: "JSON.parse(s)",
+      php: "json_decode(s, true)",
+      ruby: "JSON.parse(s) · require \"json\"",
+      dart: "jsonDecode(s) · dart:convert",
+      powershell: "ConvertFrom-Json s",
+    },
+    emit: {
+      python: ([text], ctx) => {
+        ctx.use("json");
+        return `json.loads(${text})`;
+      },
+      go: ([text]) => `studioParseJson(${text})`,
+      sql: ([text]) => `((${text})::jsonb)`,
+    },
+  },
+
+  // ---------------- Environment and files ----------------
+  {
+    id: "env.get",
+    label: "Environment Variable",
+    domain: "Environment",
+    group: "System",
+    summary: "Read a variable from the process environment.",
+    description:
+      "Returns the value of the named environment variable, or an empty string when it is not set. This is how a program reads configuration without editing its code: the database URL, the API host, a feature flag, the machine's home directory. Names are looked up at run time, so the same graph behaves differently on each machine and in each shell.",
+    params: [text("name", "Name")],
+    output: stringOut("Value"),
+    api: {
+      python: "os.environ.get(name, \"\") · import os",
+      cpp: "std::getenv(name) · <cstdlib>",
+      csharp: "Environment.GetEnvironmentVariable(name)",
+      go: "os.Getenv(name) · os",
+      rust: "std::env::var(name).unwrap_or_default()",
+      java: "System.getenv(name)",
+      javascript: "process.env[name]",
+      php: "getenv(name)",
+      ruby: "ENV[name]",
+      dart: "Platform.environment[name] · dart:io",
+      powershell: "[Environment]::GetEnvironmentVariable(name)",
+      bash: "$(printenv NAME)",
+      swift: "ProcessInfo.processInfo.environment[name] · Foundation",
+      c: "getenv(name)",
+      lua: "os.getenv(name)",
+      perl: "$ENV{name}",
+      julia: "get(ENV, name, \"\")",
+      sql: "current_setting(name, true)",
+      pascal: "GetEnvironmentVariable(name)",
+      lisp: "(sb-ext:posix-getenv name)",
+    },
+    emit: {
+      python: ([name], ctx) => {
+        ctx.use("os");
+        return `(os.environ.get(${name}, "") or "")`;
+      },
+      cpp: ([name]) =>
+        `(std::getenv(${name}) ? std::string(std::getenv(${name})) : std::string(""))`,
+      csharp: ([name]) => `(Environment.GetEnvironmentVariable(${name}) ?? "")`,
+      go: ([name], ctx) => {
+        ctx.use("os");
+        return `os.Getenv(${name})`;
+      },
+      rust: ([name]) => `std::env::var(${name}).unwrap_or_default()`,
+      java: ([name]) => `(System.getenv(${name}) == null ? "" : System.getenv(${name}))`,
+      sql: ([name]) => `COALESCE(current_setting(${name}, true), '')`,
+    },
+  },
+  {
+    id: "file.read",
+    label: "Read File",
+    domain: "Files",
+    group: "Read",
+    summary: "Read a whole text file into a value.",
+    description:
+      "Returns the file's contents as one string, with the line endings exactly as they are on disk. A path that does not exist or cannot be read gives an empty string instead of stopping the program, so check the text (or List Length after Split Text) when the file is required. The path is relative to the folder the program runs in.",
+    params: [text("path", "Path")],
+    output: stringOut("Text"),
+    api: {
+      python: "open(path).read() when os.path.isfile(path)",
+      cpp: "studio_read_file(path) · ifstream",
+      csharp: "File.ReadAllText(path)",
+      go: "studioReadFile(path) · os.ReadFile",
+      rust: "std::fs::read_to_string(path)",
+      java: "Files.readAllBytes · UTF-8",
+      javascript: "readFileSync(path, \"utf8\") · node:fs",
+      php: "file_get_contents(path)",
+      ruby: "File.read(path)",
+      dart: "File(path).readAsStringSync() · dart:io",
+      powershell: "Get-Content -Raw -LiteralPath path",
+      bash: "$(cat -- path)",
+      swift: "String(contentsOfFile:)",
+      c: "studio_read_file(path) · fopen/fread",
+      lua: "io.open(path, \"r\"):read(\"a\")",
+      perl: "slurp a file handle",
+      julia: "read(path, String)",
+    },
+    emit: {
+      python: ([path], ctx) => {
+        ctx.use("os");
+        return `(open(${path}, encoding="utf-8").read() if os.path.isfile(${path}) else "")`;
+      },
+      cpp: ([path]) => `studio_read_file(${path})`,
+      csharp: ([path]) =>
+        `(System.IO.File.Exists(${path}) ? System.IO.File.ReadAllText(${path}) : "")`,
+      go: ([path]) => `studioReadFile(${path})`,
+      rust: ([path]) => `std::fs::read_to_string(${path}).unwrap_or_default()`,
+      java: ([path]) => `StudioReadFile(${path})`,
+    },
+  },
+  {
+    id: "file.write",
+    label: "Write File",
+    domain: "Files",
+    group: "Write",
+    summary: "Write text to a file, replacing what was there.",
+    description:
+      "Writes Text to Path as UTF-8, creating the file if it does not exist and replacing it if it does. This is a statement, so it runs where it sits on the flow: connect it between two statements and the write happens at that point, in that order, with nothing wired to a result. The folder must already exist; no target creates parent folders here.",
+    params: [text("path", "Path"), text("text", "Text")],
+    output: null,
+    sideEffect: true,
+    api: {
+      python: "open(path, \"w\").write(text)",
+      cpp: "studio_write_file(path, text) · ofstream",
+      csharp: "File.WriteAllText(path, text)",
+      go: "studioWriteFile(path, text) · os.WriteFile",
+      rust: "std::fs::write(path, text)",
+      java: "Files.write · UTF-8",
+      javascript: "writeFileSync(path, text) · node:fs",
+      php: "file_put_contents(path, text)",
+      ruby: "File.write(path, text)",
+      dart: "File(path).writeAsStringSync(text) · dart:io",
+      powershell: "Set-Content -LiteralPath path -NoNewline",
+      swift: "String.write(toFile:)",
+      c: "studio_write_file(path, text) · fopen/fputs",
+      lua: "io.open(path, \"w\"):write(text)",
+      julia: "write(path, text)",
+    },
+    emit: {
+      python: ([path, value]) =>
+        `(open(${path}, "w", encoding="utf-8").write(${value}) >= 0)`,
+      cpp: ([path, value]) => `studio_write_file(${path}, ${value})`,
+      csharp: ([path, value]) => `StudioWriteFile(${path}, ${value})`,
+      go: ([path, value]) => `studioWriteFile(${path}, ${value})`,
+      rust: ([path, value]) => `std::fs::write(${path}, ${value}).is_ok()`,
+      java: ([path, value]) => `StudioWriteFile(${path}, ${value})`,
     },
   },
   {

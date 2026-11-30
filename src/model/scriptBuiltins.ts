@@ -36,6 +36,10 @@ export const LUA_API: Record<string, string> = {
   "math.round": "math.floor(x + 0.5) · no round() in Lua",
   "math.clamp": "math.max(low, math.min(x, high))",
   "math.floorDiv": "a // b · Lua 5.3+",
+  "math.randomInt": "math.random(low, high)",
+  "math.log": "math.log(x)",
+  "math.exp": "math.exp(x)",
+  "math.sign": "x > 0 and 1 or (x < 0 and -1 or 0)",
   "math.bitOr": "a | b · Lua 5.3+",
   "math.bitAnd": "a & b · Lua 5.3+",
   "math.bitXor": "a ~ b · Lua 5.3+",
@@ -59,6 +63,8 @@ export const LUA_API: Record<string, string> = {
   "list.get": "list[i + 1] · tables are 1-based",
   "list.contains": "dc_index(list, value) >= 0",
   "list.sum": "dc_sum(list)",
+  "list.min": "math.min(table.unpack(list))",
+  "list.max": "math.max(table.unpack(list))",
   "list.indexOf": "dc_index(list, value) · -1 when absent",
   "value.property": "object.field",
   "method.call": "object:method(args)",
@@ -74,6 +80,9 @@ export const LUA_API: Record<string, string> = {
   "io.readline": 'io.read("l") · nil at end of input',
   "io.readNumber": 'tonumber(io.read("l")) or 0',
   "time.now": "os.time() * 1000 · whole seconds",
+  "env.get": "os.getenv(name)",
+  "file.read": "io.open(path, \"r\"):read(\"a\")",
+  "file.write": "io.open(path, \"w\"):write(text)",
 };
 
 export const PERL_API: Record<string, string> = {
@@ -87,6 +96,10 @@ export const PERL_API: Record<string, string> = {
   "math.round": "POSIX::floor(x + 0.5)",
   "math.clamp": "nested ternary",
   "math.floorDiv": "POSIX::floor(a / b)",
+  "math.randomInt": "low + int(rand(high - low + 1))",
+  "math.log": "int(log(x))",
+  "math.exp": "int(exp(x))",
+  "math.sign": "x <=> 0",
   "math.bitOr": "a | b",
   "math.bitAnd": "a & b",
   "math.bitXor": "a ^ b",
@@ -111,6 +124,8 @@ export const PERL_API: Record<string, string> = {
   "list.contains": "dc_index([list], value) >= 0",
   "list.sum": "dc_sum([list])",
   "list.indexOf": "dc_index([list], value)",
+  "list.min": "List::Util::min(list) · use List::Util",
+  "list.max": "List::Util::max(list) · use List::Util",
   "value.property": "object->{field}",
   "method.call": "object->method(args)",
   "logic.ternary": "condition ? a : b",
@@ -125,6 +140,9 @@ export const PERL_API: Record<string, string> = {
   "io.readline": "dc_read_line() · chomped",
   "io.readNumber": "dc_read_line() + 0",
   "time.now": "int(time() * 1000)",
+  "env.get": "$ENV{name}",
+  "file.read": "slurp a file handle",
+  "file.write": "open + print",
 };
 
 export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -139,6 +157,10 @@ export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.round": ([x]) => `math.floor((${x}) + 0.5)`,
   "math.clamp": ([x, lo, hi]) => `math.max(${lo}, math.min(${x}, ${hi}))`,
   "math.floorDiv": ([a, b]) => `(${a} // ${b})`,
+  "math.randomInt": ([lo, hi]) => `math.random(${lo}, ${hi})`,
+  "math.log": ([x]) => `math.floor(math.log(${x}))`,
+  "math.exp": ([x]) => `math.floor(math.exp(${x}))`,
+  "math.sign": ([x]) => `((${x}) > 0 and 1 or ((${x}) < 0 and -1 or 0))`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ~ ${b})`,
@@ -163,6 +185,8 @@ export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.get": ([l, i]) => `(${l})[(${i}) + 1]`,
   "list.contains": ([l, v]) => `(dc_index(${l}, ${v}) >= 0)`,
   "list.sum": ([l]) => `dc_sum(${l})`,
+  "list.min": ([l]) => `math.min(table.unpack(${l}))`,
+  "list.max": ([l]) => `math.max(table.unpack(${l}))`,
   "list.indexOf": ([l, v]) => `dc_index(${l}, ${v})`,
   "value.property": ([object], ctx) =>
     `${ctx.receiver(object)}.${memberName(ctx)}`,
@@ -183,6 +207,11 @@ export const LUA_EMITTERS: Record<string, BuiltinEmitter> = {
   "io.readline": () => '(io.read("l") or "")',
   "io.readNumber": () => '(tonumber(io.read("l")) or 0)',
   "time.now": () => `(os.time() * 1000)`,
+  "env.get": ([name]) => `(os.getenv(${name}) or "")`,
+  "file.read": ([path]) =>
+    `(function(__path) local __f = io.open(__path, "r") if not __f then return "" end local __data = __f:read("a") __f:close() return __data end)(${path})`,
+  "file.write": ([path, value]) =>
+    `(function(__path, __text) local __f = io.open(__path, "w") if not __f then return false end __f:write(__text) __f:close() return true end)(${path}, ${value})`,
 };
 
 export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -209,6 +238,10 @@ export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
     ctx.use("POSIX");
     return `POSIX::floor((${a}) / (${b}))`;
   },
+  "math.randomInt": ([lo, hi]) => `((${lo}) + int(rand((${hi}) - (${lo}) + 1)))`,
+  "math.log": ([x]) => `int(log(${x}))`,
+  "math.exp": ([x]) => `int(exp(${x}))`,
+  "math.sign": ([x]) => `((${x}) <=> 0)`,
   "math.bitOr": ([a, b]) => `(${a} | ${b})`,
   "math.bitAnd": ([a, b]) => `(${a} & ${b})`,
   "math.bitXor": ([a, b]) => `(${a} ^ ${b})`,
@@ -233,6 +266,14 @@ export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
   "list.contains": ([l, v]) => `(dc_index([${l}], ${v}) >= 0)`,
   "list.sum": ([l]) => `dc_sum([${l}])`,
   "list.indexOf": ([l, v]) => `dc_index([${l}], ${v})`,
+  "list.min": ([l], ctx) => {
+    ctx.use("List::Util");
+    return `List::Util::min(${l})`;
+  },
+  "list.max": ([l], ctx) => {
+    ctx.use("List::Util");
+    return `List::Util::max(${l})`;
+  },
   "value.property": ([object], ctx) =>
     `${ctx.receiver(object)}->{${memberName(ctx)}}`,
   "method.call": (args, ctx) => {
@@ -252,6 +293,11 @@ export const PERL_EMITTERS: Record<string, BuiltinEmitter> = {
   "io.readline": () => "dc_read_line()",
   "io.readNumber": () => "(dc_read_line() + 0)",
   "time.now": () => `int(time() * 1000)`,
+  "env.get": ([name]) => `($ENV{${name}} // "")`,
+  "file.read": ([path]) =>
+    `(-e ${path} ? do { open(my $__fh, "<", ${path}); local $/; scalar <$__fh> } : "")`,
+  "file.write": ([path, value]) =>
+    `(do { if (open(my $__fh, ">", ${path})) { print $__fh ${value}; close($__fh); 1 } else { 0 } })`,
 };
 
 /**
@@ -304,8 +350,14 @@ export const LISP_API: Record<string, string> = {
   "math.sqrt": "(sqrt x)",
   "math.floor": "(floor x)",
   "math.floorDiv": "(floor a b)",
+  "math.randomInt": "(+ low (random (+ 1 (- high low))))",
+  "math.log": "(floor (log x))",
+  "math.exp": "(floor (exp x))",
+  "math.sign": "(signum x)",
   "str.replace": "(with-output-to-string …) · search/subseq loop",
   "list.sum": "(reduce #'+ list)",
+  "list.min": "(reduce #'min list)",
+  "list.max": "(reduce #'max list)",
   "list.sort": "(sort (copy-list list) #'<)",
   "list.reverse": "(reverse list)",
   "list.get": "(nth i list)",
@@ -316,6 +368,7 @@ export const LISP_API: Record<string, string> = {
   "str.upper": "(string-upcase s)",
   "str.lower": "(string-downcase s)",
   "str.repeat": "(format nil \"~v@{~a~:*~}\" n s)",
+  "env.get": "(sb-ext:posix-getenv name)",
 };
 
 export const LISP_EMITTERS: Record<string, BuiltinEmitter> = {
@@ -325,11 +378,17 @@ export const LISP_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.sqrt": ([x]) => `(sqrt ${x})`,
   "math.floor": ([x]) => `(floor ${x})`,
   "math.floorDiv": ([a, b]) => `(floor ${a} ${b})`,
+  "math.randomInt": ([lo, hi]) => `(+ ${lo} (random (+ 1 (- ${hi} ${lo}))))`,
+  "math.log": ([x]) => `(floor (log ${x}))`,
+  "math.exp": ([x]) => `(floor (exp ${x}))`,
+  "math.sign": ([x]) => `(signum ${x})`,
   // `substitute` replaces characters, not substrings, so this walks the string
   // with `search` and copies the pieces into an output string.
   "str.replace": ([s, from, to]) =>
     `(with-output-to-string (out) (loop with start = 0 for at = (search ${from} ${s} :start2 start) while at do (write-string (subseq ${s} start at) out) (write-string ${to} out) (setf start (+ at (length ${from}))) finally (write-string (subseq ${s} start) out)))`,
   "list.sum": ([l]) => `(reduce (function +) ${l})`,
+  "list.min": ([l]) => `(reduce (function min) ${l})`,
+  "list.max": ([l]) => `(reduce (function max) ${l})`,
   "list.sort": ([l]) => `(sort (copy-list ${l}) (function <))`,
   "list.reverse": ([l]) => `(reverse ${l})`,
   "list.get": ([l, i]) => `(nth ${i} ${l})`,
@@ -341,6 +400,7 @@ export const LISP_EMITTERS: Record<string, BuiltinEmitter> = {
   "str.upper": ([s]) => `(string-upcase ${s})`,
   "str.lower": ([s]) => `(string-downcase ${s})`,
   "str.repeat": ([s, n]) => `(format nil "~v@{~a~:*~}" ${n} ${s})`,
+  "env.get": ([name]) => `(or (sb-ext:posix-getenv ${name}) "")`,
 };
 
 /**
@@ -389,6 +449,11 @@ export const PASCAL_EMITTERS: Record<string, BuiltinEmitter> = {
  */
 export const C_API: Record<string, string> = {
   "math.floorDiv": "a / b",
+  "env.get": "getenv(name)",
+  "file.read": "studio_read_file(path)",
+  "file.write": "studio_write_file(path, text)",
+  "math.randomInt": "low + rand() % (high - low + 1)",
+  "math.sign": "x > 0 ? 1 : (x < 0 ? -1 : 0)",
   "list.sum": "studio_list_sum(list)",
   "list.sort": "studio_list_sort(list)",
   "list.reverse": "studio_list_reverse(list)",
@@ -403,6 +468,12 @@ export const C_API: Record<string, string> = {
 
 export const C_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.floorDiv": ([a, b]) => `((${a}) / (${b}))`,
+  "env.get": ([name]) => `(getenv(${name}) ? getenv(${name}) : "")`,
+  "file.read": ([path]) => `studio_read_file(${path})`,
+  "file.write": ([path, value]) => `studio_write_file(${path}, ${value})`,
+  "math.randomInt": ([lo, hi]) =>
+    `((${lo}) + rand() % ((${hi}) - (${lo}) + 1))`,
+  "math.sign": ([x]) => `(((${x}) > 0) ? 1 : (((${x}) < 0) ? -1 : 0))`,
   "list.sum": ([l]) => `studio_list_sum(${l})`,
   "list.sort": ([l]) => `studio_list_sort(${l})`,
   "list.reverse": ([l]) => `studio_list_reverse(${l})`,
@@ -421,6 +492,7 @@ export const C_EMITTERS: Record<string, BuiltinEmitter> = {
  */
 export const ZIG_API: Record<string, string> = {
   "math.floorDiv": "@divTrunc(a, b)",
+  "math.randomInt": "std.crypto.random.intRangeAtMost(i64, low, high)",
   "list.sum": "studioListSum(list)",
   "list.sort": "studioListSort(list)",
   "list.reverse": "studioListReverse(list)",
@@ -435,6 +507,8 @@ export const ZIG_API: Record<string, string> = {
 
 export const ZIG_EMITTERS: Record<string, BuiltinEmitter> = {
   "math.floorDiv": ([a, b]) => `@divTrunc(${a}, ${b})`,
+  "math.randomInt": ([lo, hi]) =>
+    `std.crypto.random.intRangeAtMost(i64, ${lo}, ${hi})`,
   "list.sum": ([l]) => `studioListSum(${l})`,
   "list.sort": ([l]) => `studioListSort(${l})`,
   "list.reverse": ([l]) => `studioListReverse(${l})`,

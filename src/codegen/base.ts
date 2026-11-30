@@ -796,6 +796,30 @@ export abstract class BaseGenerator implements CodeGenerator {
           cur = this.execTargets(cur, "execOut")[0];
           continue;
         }
+        case "builtin": {
+          // A side-effecting operation is a statement, not a value: it runs where
+          // it sits in the flow, in the order the wires say, and nothing has to
+          // read a result to make it happen.
+          const spec = getBuiltin(String(node.data.builtin ?? ""));
+          if (!spec?.sideEffect) {
+            this.warn(
+              `"${def.label}" is a value node, so it has no effect of its own; its result has to be used.`,
+            );
+            cur = this.execTargets(cur, "execOut")[0];
+            continue;
+          }
+          if (!spec.emit[this.id]) {
+            this.warn(
+              `${spec.label} has no ${this.label} code path; the statement was skipped.`,
+            );
+            cur = this.execTargets(cur, "execOut")[0];
+            continue;
+          }
+          this.used.add(cur);
+          this.emitLines(lines, depth, this.stmtExpr(this.expr(cur)));
+          cur = this.execTargets(cur, "execOut")[0];
+          continue;
+        }
         case "print": {
           const { value, type } = this.inputValue(node, def, "value");
           this.emitLines(lines, depth, this.stmtPrint(value, type));

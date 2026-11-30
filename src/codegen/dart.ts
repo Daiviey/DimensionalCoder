@@ -88,6 +88,10 @@ export const makeDart = (nodes: BlueprintNode[], edges: BlueprintEdge[]) =>
       const lines = [...info.directives];
       // `math.min`/`sqrt`/`pow` ask for this module through `ctx.use`.
       if (info.imports.has("dart:math")) lines.push("import 'dart:math' as math;");
+      // `Platform.environment`, `File` and `stdin` ask for this through ctx.use.
+      if (info.imports.has("dart:io")) lines.push("import 'dart:io';");
+      // JSON nodes ask for this module through ctx.use.
+      if (info.imports.has("dart:convert")) lines.push("import 'dart:convert';");
       if (lines.length) lines.push("");
       if (body.includes("studioShow(")) lines.push(STUDIO_SHOW);
       if (body.includes("studioMod(")) lines.push(STUDIO_MOD);

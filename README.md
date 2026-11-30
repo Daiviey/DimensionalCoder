@@ -424,6 +424,7 @@ DimensionalCoder/
 | [docs/getting-started.md](docs/getting-started.md) | First graph, pin rules, panels, simulation, keyboard, a guided example. |
 | [docs/architecture.md](docs/architecture.md) | Layers, data flow, generator lifecycle, IPC bridge, persistence, where to extend. |
 | [docs/nodes.md](docs/nodes.md) | Complete node reference (generated from the registry) and the built-in library with per-target API names. |
+| [docs/concepts.md](docs/concepts.md) | Software-engineering concept coverage: the nodes that model each concept, and the concepts recorded as not modelled. |
 | [docs/languages.md](docs/languages.md) | Per-target code model, emitted helpers, runtime requirements and limits. |
 | [docs/importing.md](docs/importing.md) | How source becomes a graph, construct mapping, warnings, remaining limits. |
 | [docs/development.md](docs/development.md) | Dev loop, tests, adding nodes/built-ins/targets, packaging. |
@@ -451,6 +452,7 @@ npm run docs:nodes
 | `npm run build:exe` | Build and package `release/DimensionalCoder.exe` (portable, Windows). |
 | `npm run docs:nodes` | Regenerate `docs/nodes.md`. |
 | `npm run check:libraries` | Validate the library catalog: unique ids, import lines, install commands and call hints. |
+| `npm run check:concepts` | Validate the concept index (`src/model/concepts.ts`): every node belongs to a concept, every concept names its nodes or records a gap, and no node id is stale. `-- --write` regenerates [docs/concepts.md](docs/concepts.md). |
 | `npm run check:import` | Report import fidelity: for each target, generate its tour, import the text back, regenerate and print byte-identical / lines kept. `--only <target>` measures one, `--detail <target>` shows the lines that did not survive. |
 | `npm run check:presets` | Every sample generates without warnings, and every tour imports every library its target has. |
 | `npm run check:generated` | Every preset/target program is non-empty, has its target's entry point, defines every `studio*` helper it calls, and each target owns exactly one tour. |
